@@ -891,8 +891,11 @@ start().catch(error=>{
         (again?'The game starts again by itself.':'Try again after that.'),error)
     }
   }
-  failed(String(error).includes('WebGL')?
-    'This scene needs a browser with WebGL 2 enabled.':'The scene could not load.',error)
+  const detail = error?.stack || error?.message || String(error)
+  const reason = String(error).includes('WebGL')
+    ? 'This scene needs a browser with WebGL 2 enabled.\\n' + detail
+    : 'The scene could not load.\\n' + detail
+  failed(reason,error)
 })
 
 // The cue for a checkpoint: a bright bell, a step up a five-note scale each time,
