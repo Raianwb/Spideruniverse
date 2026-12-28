@@ -32,7 +32,7 @@ class MainActivity : Activity() {
     companion object {
         private const val GAME_URL = "https://swingverse.app/"
         private const val GAME_HOST = "swingverse.app"
-        private const val BG = Color.rgb(24, 21, 47)
+        private val BG = Color.rgb(24, 21, 47)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,7 +111,7 @@ class MainActivity : Activity() {
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     lastLoadFailed = false
                     hideError()
-                    progress.visibility = View.VISIBLE
+                    progress.setVisibility(View.VISIBLE)
                 }
 
                 override fun onPageCommitVisible(view: WebView, url: String) {
@@ -119,14 +119,14 @@ class MainActivity : Activity() {
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    progress.visibility = View.GONE
+                    progress.setVisibility(View.GONE)
                     if (!lastLoadFailed) hideError()
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     if (request.isForMainFrame) {
                         lastLoadFailed = true
-                        progress.visibility = View.GONE
+                        progress.setVisibility(View.GONE)
                         showError("Não foi possível carregar o Swingverse. Verifique sua conexão e tente novamente.")
                     }
                 }
@@ -134,16 +134,16 @@ class MainActivity : Activity() {
                 override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
                     handler.cancel()
                     lastLoadFailed = true
-                    progress.visibility = View.GONE
+                    progress.setVisibility(View.GONE)
                     showError("A conexão segura com o site não pôde ser confirmada.")
                 }
             }
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
-                    if (newProgress >= 100) progress.visibility = View.GONE
+                    if (newProgress >= 100) progress.setVisibility(View.GONE)
                     else {
-                        progress.visibility = View.VISIBLE
+                        progress.setVisibility(View.VISIBLE)
                         progress.isIndeterminate = false
                         progress.progress = newProgress
                     }
