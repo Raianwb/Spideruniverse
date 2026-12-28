@@ -2,6 +2,8 @@ name: Build Spideruniverse Offline APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 permissions:
   contents: read
@@ -20,15 +22,18 @@ jobs:
           node-version: '24'
           package-manager-cache: false
 
-      - name: Install FFmpeg
+      - name: Check FFmpeg
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            echo "::error::FFmpeg não está disponível no runner."
+            exit 1
+          fi
+          ffmpeg -version
 
       - name: Check required main character model
         run: |
           if [ ! -s game/models/SpideruniversePlayer.glb ]; then
-            echo "::error::Modelo principal ausente: game/models/SpideruniversePlayer.glb. Veja game/models/README.md."
+            echo "::error::Modelo principal ausente: game/models/SpideruniversePlayer.glb"
             exit 1
           fi
 
