@@ -174,7 +174,7 @@ class MainActivity : Activity() {
                     else {
                         loadingBar.setVisibility(View.VISIBLE)
                         loadingBar.isIndeterminate = false
-                        loadingBar.loadingBar = newProgress
+                        loadingBar.progress = newProgress
                     }
                 }
             }
