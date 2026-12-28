@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SwingverseAndroid"
+rootProject.name = "SpideruniverseAndroid"
 include(":app")

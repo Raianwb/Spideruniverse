@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "app.swingverse.android"
+    namespace = "app.spideruniverse.android"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.swingverse.android"
+        applicationId = "app.spideruniverse.android"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
