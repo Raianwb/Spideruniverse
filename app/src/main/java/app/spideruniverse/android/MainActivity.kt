@@ -23,7 +23,7 @@ import java.io.ByteArrayInputStream
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var webView: WebView
-    private lateinit var progress: ProgressBar
+    private lateinit var loadingBar: ProgressBar
     private var errorOverlay: View? = null
 
     companion object {
@@ -52,7 +52,7 @@ class MainActivity : Activity() {
             setBackgroundColor(BG)
             keepScreenOn = true
         }
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        loadingBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 139, 121))
             indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 139, 121))
@@ -151,18 +151,18 @@ class MainActivity : Activity() {
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     hideError()
-                    progress.setVisibility(View.VISIBLE)
-                    progress.isIndeterminate = true
+                    loadingBar.setVisibility(View.VISIBLE)
+                    loadingBar.isIndeterminate = true
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    progress.setVisibility(View.GONE)
+                    loadingBar.setVisibility(View.GONE)
                     hideError()
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                     if (request.isForMainFrame) {
-                        progress.setVisibility(View.GONE)
+                        loadingBar.setVisibility(View.GONE)
                         showError("Não foi possível abrir os arquivos locais do Spideruniverse. Este APK precisa conter a pasta game completa.")
                     }
                 }
@@ -170,11 +170,11 @@ class MainActivity : Activity() {
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
-                    if (newProgress >= 100) progress.setVisibility(View.GONE)
+                    if (newProgress >= 100) loadingBar.setVisibility(View.GONE)
                     else {
-                        progress.setVisibility(View.VISIBLE)
-                        progress.isIndeterminate = false
-                        progress.progress = newProgress
+                        loadingBar.setVisibility(View.VISIBLE)
+                        loadingBar.isIndeterminate = false
+                        loadingBar.loadingBar = newProgress
                     }
                 }
             }
@@ -184,7 +184,7 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
-        root.addView(progress, FrameLayout.LayoutParams(
+        root.addView(loadingBar, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             dp(3),
             Gravity.TOP
