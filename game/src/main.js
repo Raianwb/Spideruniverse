@@ -893,8 +893,8 @@ start().catch(error=>{
   }
   const detail = error?.stack || error?.message || String(error)
   const reason = String(error).includes('WebGL')
-    ? 'This scene needs a browser with WebGL 2 enabled.\\n' + detail
-    : 'The scene could not load.\\n' + detail
+    ? 'This scene needs a browser with WebGL 2 enabled.\n' + detail
+    : 'The scene could not load.\n' + detail
   failed(reason,error)
 })
 

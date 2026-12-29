@@ -8,25 +8,11 @@ import {ALL_EXTENSIONS} from '@gltf-transform/extensions'
 import {dedup,meshopt,prune,resample} from '@gltf-transform/functions'
 import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
 import sharp from 'sharp'
+import {spideruniverseRigName} from '../src/player/rig.js'
 
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready])
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder})
-
-function spideruniverseRigName(name){
-  if(name==='GLTF_created_0_rootJoint')return 'root'
-  const raw=name.replace(/^mixamorig:/,'').replace(/_\d+$/,'')
-  const fixed={
-    Hips:'hip',Spine:'spine_01',Spine1:'spine_02',Spine2:'spine_03',Neck:'neck',Head:'head',
-    LeftShoulder:'shoulder_l',LeftArm:'upperarm_l',LeftForeArm:'lowerarm_l',LeftHand:'hand_l',
-    RightShoulder:'shoulder_r',RightArm:'upperarm_r',RightForeArm:'lowerarm_r',RightHand:'hand_r',
-    LeftUpLeg:'upperleg_l',LeftLeg:'lowerleg_l',LeftFoot:'foot_l',LeftToeBase:'ball_l',
-    RightUpLeg:'upperleg_r',RightLeg:'lowerleg_r',RightFoot:'foot_r',RightToeBase:'ball_r'
-  }
-  if(fixed[raw])return fixed[raw]
-  const finger=raw.match(/^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)([123])$/)
-  return finger?`${finger[2].toLowerCase()}_0${finger[3]}_${finger[1]==='Left'?'l':'r'}`:name
-}
 
 async function encode(doc){
   doc.setLogger(new Logger(Logger.Verbosity.ERROR))

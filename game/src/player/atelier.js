@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { spideruniverseRigName } from './rig.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -25,23 +26,6 @@ export const ribbon = (a,b,t) => [a,1-sat(t),b,sat(t)]
 // The imported Miles Morales file uses a Mixamo skeleton and six skinned mesh parts.
 // Combine the parts before the procedural tailoring pass and map the Mixamo joints
 // to the stable names used by Spideruniverse's movement, rope and outfit systems.
-function spideruniverseRigName(name) {
-  if (name === 'GLTF_created_0_rootJoint') return 'root'
-  const raw = name.replace(/^mixamorig:/, '').replace(/_\d+$/, '')
-  const fixed = {
-    Hips:'hip', Spine:'spine_01', Spine1:'spine_02', Spine2:'spine_03',
-    Neck:'neck', Head:'head',
-    LeftShoulder:'shoulder_l', LeftArm:'upperarm_l', LeftForeArm:'lowerarm_l', LeftHand:'hand_l',
-    RightShoulder:'shoulder_r', RightArm:'upperarm_r', RightForeArm:'lowerarm_r', RightHand:'hand_r',
-    LeftUpLeg:'upperleg_l', LeftLeg:'lowerleg_l', LeftFoot:'foot_l', LeftToeBase:'ball_l',
-    RightUpLeg:'upperleg_r', RightLeg:'lowerleg_r', RightFoot:'foot_r', RightToeBase:'ball_r'
-  }
-  if (fixed[raw]) return fixed[raw]
-  const finger = raw.match(/^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)([123])$/)
-  if (finger) return `${finger[2].toLowerCase()}_0${finger[3]}_${finger[1] === 'Left' ? 'l' : 'r'}`
-  return name
-}
-
 function prepareSpideruniverseScan(asset) {
   asset.scene.updateMatrixWorld(true)
   const meshes = []
@@ -54,7 +38,10 @@ function prepareSpideruniverseScan(asset) {
   const source = meshes.find(mesh => mesh.material?.map) ??
     [...meshes].sort((a,b) => b.geometry.getAttribute('position').count - a.geometry.getAttribute('position').count)[0]
   const bones = source.skeleton.bones
-  for (const bone of bones) bone.name = spideruniverseRigName(bone.name)
+  const rawBoneNames = bones.map(bone => bone.name)
+  for (const [i, bone] of bones.entries()) {
+    bone.name = spideruniverseRigName(rawBoneNames[i])
+  }
 
   const required = [
     'root','hip','spine_01','spine_02','spine_03','neck','head',
@@ -67,7 +54,13 @@ function prepareSpideruniverseScan(asset) {
   ]
   const names = new Set(bones.map(bone => bone.name))
   const missing = required.filter(name => !names.has(name))
-  if (missing.length) throw new Error('Rig Mixamo incompatível; juntas ausentes: ' + missing.join(', '))
+  if (missing.length) {
+    const sample = rawBoneNames.slice(0, 40).join(' | ')
+    throw new Error(
+      'Rig Mixamo incompatível; juntas ausentes: ' + missing.join(', ') +
+      '; nomes originais encontrados: ' + sample
+    )
+  }
 
   const sceneInverse = asset.scene.matrixWorld.clone().invert()
   const geometries = meshes.map(mesh => {
