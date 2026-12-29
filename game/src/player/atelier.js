@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { spideruniverseRigName } from './rig.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const V = (x, y, z) => new T.Vector3(x, y, z)
 export const Y = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1)
@@ -22,6 +21,87 @@ export function rng(seed) {
 export const CLOTH = 0, INK = 1, METAL = 2, RIB = 3, COIL = 4, STROKE = 5
 export const FACE = 6, HAND = 7, DENIM = 8, JACKET = 9, HOOD = 10, PRINT = 11, LEATHER = 12
 export const ribbon = (a,b,t) => [a,1-sat(t),b,sat(t)]
+
+
+// Combina atributos e índices sem depender das restrições de
+// compatibilidade interna de BufferGeometryUtils.mergeGeometries().
+export function mergeSpideruniverseParts(geometries) {
+  if (!geometries.length) {
+    throw new Error('Nenhuma geometria foi fornecida para combinação.')
+  }
+
+  const names = Object.keys(geometries[0].attributes).sort()
+  const indexed = geometries.map(g => Boolean(g.index))
+
+  if (indexed.some(Boolean) && !indexed.every(Boolean)) {
+    throw new Error('As partes do modelo misturam geometrias indexadas e não indexadas.')
+  }
+
+  const merged = new T.BufferGeometry()
+  const vertexCounts = geometries.map(g => g.attributes.position.count)
+  const totalVertices = vertexCounts.reduce((a,b) => a+b, 0)
+
+  for (const name of names) {
+    const first = geometries[0].attributes[name]
+    const itemSize = first.itemSize
+    const normalized = first.normalized
+    const ArrayType = first.array.constructor
+
+    for (const [i, geometry] of geometries.entries()) {
+      const attr = geometry.attributes[name]
+      if (!attr || attr.itemSize !== itemSize ||
+          attr.normalized !== normalized) {
+        throw new Error(
+          `Atributo ${name} incompatível na parte ${i + 1} do modelo.`
+        )
+      }
+    }
+
+    const output = new ArrayType(totalVertices * itemSize)
+    let offset = 0
+
+    for (const geometry of geometries) {
+      const attr = geometry.attributes[name]
+      const count = attr.count
+
+      for (let i = 0; i < count; i++) {
+        for (let c = 0; c < itemSize; c++) {
+          const value = attr.isInterleavedBufferAttribute
+            ? attr.data.array[i * attr.data.stride + attr.offset + c]
+            : attr.array[i * itemSize + c]
+          output[offset++] = value
+        }
+      }
+    }
+
+    const attribute = new T.BufferAttribute(output, itemSize, normalized)
+    if (first.gpuType !== undefined) attribute.gpuType = first.gpuType
+    merged.setAttribute(name, attribute)
+  }
+
+  if (indexed.every(Boolean)) {
+    const totalIndices = geometries.reduce(
+      (sum, g) => sum + g.index.count, 0
+    )
+    const indices = new Uint32Array(totalIndices)
+    let offset = 0
+    let vertexOffset = 0
+
+    for (let i = 0; i < geometries.length; i++) {
+      const index = geometries[i].index
+      for (let j = 0; j < index.count; j++) {
+        indices[offset++] = index.getX(j) + vertexOffset
+      }
+      vertexOffset += vertexCounts[i]
+    }
+
+    merged.setIndex(new T.BufferAttribute(indices, 1))
+  }
+
+  merged.computeBoundingBox()
+  merged.computeBoundingSphere()
+  return merged
+}
 
 // The imported Miles Morales file uses a Mixamo skeleton and six skinned mesh parts.
 // Combine the parts before the procedural tailoring pass and map the Mixamo joints
@@ -69,7 +149,7 @@ function prepareSpideruniverseScan(asset) {
     geometry.applyMatrix4(relative)
     return geometry
   })
-  const geometry = mergeGeometries(geometries, false)
+  const geometry = mergeSpideruniverseParts(geometries)
   for (const item of geometries) item.dispose()
   if (!geometry) throw new Error('Não foi possível combinar as seis partes do modelo 3D.')
 
