@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {NodeIO} from '@gltf-transform/core'
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions'
 import {removeSpideruniverseWebWing} from '../scripts/player-model.mjs'
-import { mergeSpideruniverseParts, preserveSpideruniverseMaterials, spideruniverseBindMatrix } from '../src/player/atelier.js'
+import {isSpideruniverseFaceMesh, spideruniverseFaceNodeName, mergeSpideruniverseParts, preserveSpideruniverseMaterials, spideruniverseBindMatrix} from '../src/player/atelier.js'
 
 function part(offset, interleaved = false, indexed = true) {
   const geometry = new T.BufferGeometry()
@@ -376,9 +376,22 @@ test('mantém as quatro malhas originais dos olhos no rosto do GLB', async () =>
     const primitive = node.getMesh().listPrimitives()[0]
     assert.ok(primitive.getAttribute('POSITION')?.getCount() > 0)
     assert.equal(primitive.getMaterial()?.getName(),materialName)
+    assert.equal(primitive.getMaterial()?.getDoubleSided(),true,
+      'O GLB original declara as peças faciais como DoubleSide.')
+    const runtimeObject = {name:nodeName,geometry:{name:meshName}}
+    assert.equal(spideruniverseFaceNodeName(runtimeObject),nodeName)
+    assert.equal(isSpideruniverseFaceMesh(runtimeObject),true)
   }
 
   const atelier = readFileSync(new URL('../src/player/atelier.js',import.meta.url),'utf8')
-  assert.ok(atelier.includes("['Object_0','Object_1','Object_2','Object_3']"))
+  for (const mapping of [
+    "Object_7:'Object_0'",
+    "Object_9:'Object_1'",
+    "Object_11:'Object_2'",
+    "Object_13:'Object_3'"
+  ]) {
+    assert.ok(atelier.includes(mapping), 'Mapeamento facial ausente: '+mapping)
+  }
+  assert.ok(atelier.includes('material.side = T.DoubleSide'))
   assert.ok(atelier.includes('if (isSpideruniverseFaceMesh(object))'))
 })

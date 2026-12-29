@@ -205,10 +205,42 @@ export function isSpideruniverseWebWing(object) {
     object?.skeleton?.bones?.length === 169
 }
 
-// Do not merge the four original eye pieces into the body SkinnedMesh.
-// They have their own correct head bind pose in the source GLB.
+// GLTFLoader's Object3D.name comes from the glTF NODE, while
+// BufferGeometry.name comes from the glTF MESH. These are different names
+// in this asset: Object_7 -> Object_0, Object_9 -> Object_1,
+// Object_11 -> Object_2, Object_13 -> Object_3.
+const SPIDERUNIVERSE_FACE_NODES = Object.freeze({
+  Object_7:'Object_0',
+  Object_9:'Object_1',
+  Object_11:'Object_2',
+  Object_13:'Object_3'
+})
+
+export function spideruniverseFaceNodeName(object) {
+  const nodeName = object?.name
+  const meshName = object?.geometry?.name
+  for (const [node, mesh] of Object.entries(SPIDERUNIVERSE_FACE_NODES)) {
+    if (nodeName === node || nodeName === mesh || meshName === mesh) return node
+  }
+  return null
+}
+
 export function isSpideruniverseFaceMesh(object) {
-  return ['Object_0','Object_1','Object_2','Object_3'].includes(object?.name)
+  return spideruniverseFaceNodeName(object) !== null
+}
+
+// The source GLB declares doubleSided=true for the eye materials. Keep the
+// Sketchfab "Single Sided OFF" behavior even if a runtime material is rebuilt.
+export function setSpideruniverseFaceDoubleSided(object) {
+  const materials = Array.isArray(object?.material) ? object.material : [object?.material]
+  let changed = 0
+  for (const material of materials) {
+    if (!material) continue
+    material.side = T.DoubleSide
+    material.needsUpdate = true
+    changed++
+  }
+  return changed
 }
 
 function prepareSpideruniverseScan(asset) {
@@ -251,12 +283,15 @@ function prepareSpideruniverseScan(asset) {
     throw new Error('O modelo não contém nenhuma malha esquelética com POSITION válido.')
   }
 
-  const faceNames = new Set(faceMeshes.map(mesh => mesh.name))
-  const missingFaceMeshes = ['Object_0','Object_1','Object_2','Object_3']
+  const faceNames = new Set(faceMeshes.map(spideruniverseFaceNodeName))
+  const missingFaceMeshes = ['Object_7','Object_9','Object_11','Object_13']
     .filter(name => !faceNames.has(name))
   if (missingFaceMeshes.length) {
-    throw new Error('Malhas faciais originais ausentes: ' + missingFaceMeshes.join(', '))
+    throw new Error('Malhas faciais originais ausentes (nós GLTF): ' + missingFaceMeshes.join(', '))
   }
+
+  // Match the Sketchfab viewer setting "Single Sided OFF": both sides render.
+  for (const face of faceMeshes) setSpideruniverseFaceDoubleSided(face)
 
   // The largest textured body mesh supplies the original colour map.
   const hasTexture = mesh =>

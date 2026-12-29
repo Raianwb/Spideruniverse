@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { isSpideruniverseFaceMesh, isSpideruniverseWebWing } from '../src/player/atelier.js'
+import * as T from 'three'
+import { isSpideruniverseFaceMesh, isSpideruniverseWebWing, setSpideruniverseFaceDoubleSided, spideruniverseFaceNodeName } from '../src/player/atelier.js'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const player = read('../src/player/index.js')
@@ -109,15 +110,42 @@ test('preserva as duas malhas brancas das lentes do Miles', () => {
 })
 
 
-test('mantém as quatro peças dos olhos independentes da malha do corpo', () => {
-  for (const name of ['Object_0','Object_1','Object_2','Object_3']) {
-    assert.equal(isSpideruniverseFaceMesh({name}), true, name+' deve continuar independente')
+test('identifica as quatro peças faciais pelos nomes reais de nó e malha do GLTF', () => {
+  const pairs = [
+    ['Object_7','Object_0'],
+    ['Object_9','Object_1'],
+    ['Object_11','Object_2'],
+    ['Object_13','Object_3']
+  ]
+  for (const [nodeName,meshName] of pairs) {
+    const loaded = {name:nodeName,geometry:{name:meshName}}
+    assert.equal(spideruniverseFaceNodeName(loaded),nodeName)
+    assert.equal(isSpideruniverseFaceMesh(loaded),true)
+    // Three.js r180 sets Object3D.name from the glTF node name.
+    assert.equal(isSpideruniverseFaceMesh({name:nodeName}),true,
+      'nome real do nó GLTF '+nodeName)
+    assert.equal(isSpideruniverseFaceMesh({name:meshName}),true,
+      'fallback pelo nome da geometria '+meshName)
   }
-  assert.equal(isSpideruniverseFaceMesh({name:'Object_4'}), false)
-  assert.equal(isSpideruniverseFaceMesh({name:'Object_5'}), false)
+  for (const name of ['Object_4','Object_5','MilesMorales']) {
+    assert.equal(isSpideruniverseFaceMesh({name,geometry:{name}}),false)
+  }
   assert.match(atelier, /const faceMeshes = \[\]/)
+  assert.match(atelier, /faceMeshes\.map\(spideruniverseFaceNodeName\)/)
+  assert.match(atelier, /const missingFaceMeshes = \['Object_7','Object_9','Object_11','Object_13'\]/)
   assert.match(atelier, /if \(isSpideruniverseFaceMesh\(object\)\) \{\s*faceMeshes\.push\(object\)/)
   assert.match(atelier, /const rigMeshes = \[\.\.\.meshes, \.\.\.faceMeshes\]/)
   assert.match(atelier, /if \(meshes\.length === 1\) return source/)
   assert.match(atelier, /face pieces remain separate siblings under asset\.scene/i)
+})
+
+test('as peças faciais usam renderização DoubleSide como no Sketchfab', () => {
+  const front = {side:T.FrontSide,needsUpdate:false}
+  const back = {side:T.BackSide,needsUpdate:false}
+  const object = {material:[front,back]}
+  assert.equal(setSpideruniverseFaceDoubleSided(object),2)
+  assert.equal(front.side,T.DoubleSide)
+  assert.equal(back.side,T.DoubleSide)
+  assert.equal(front.needsUpdate,true)
+  assert.equal(back.needsUpdate,true)
 })
