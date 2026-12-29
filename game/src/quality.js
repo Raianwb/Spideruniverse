@@ -27,7 +27,7 @@ export const efforts=[1,.8,.62]
 
 // Pixels drawn per frame: the most a tier asks for, and the least that
 // still keeps the linework, street signs and the rope legible.
-export const budgets={high:{most:3110400,least:695000},low:{most:1100000,least:430000}}
+export const budgets={high:{most:3110400,least:695000},low:{most:650000,least:320000}}
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 

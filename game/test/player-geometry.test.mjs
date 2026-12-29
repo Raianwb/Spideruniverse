@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { mergeSpideruniverseParts } from '../src/player/atelier.js'
+import { mergeSpideruniverseParts, preserveSpideruniverseMaterials, spideruniverseBindMatrix } from '../src/player/atelier.js'
 
 function part(offset, interleaved = false, indexed = true) {
   const geometry = new T.BufferGeometry()
@@ -267,4 +267,30 @@ test('valida as seis malhas do GLB real do Miles Morales', async () => {
 
   for (const geometry of geometries) geometry.dispose()
   merged.dispose()
+})
+
+
+test('preserva os materiais e grupos originais do GLB', () => {
+  const a = part(0), b = part(2, false, true)
+  const suit = {name:'Miles suit'}, mask = {name:'Miles mask'}
+  a.addGroup(0, 3, 0)
+  b.addGroup(0, 3, 1)
+  const merged = mergeSpideruniverseParts([a,b])
+  const materials = preserveSpideruniverseMaterials(
+    [{material:suit},{material:[suit,mask]}], [a,b], merged
+  )
+  assert.deepEqual(materials,[suit,mask])
+  assert.deepEqual(merged.groups,[
+    {start:0,count:3,materialIndex:0},
+    {start:3,count:3,materialIndex:1}
+  ])
+  a.dispose(); b.dispose(); merged.dispose()
+})
+
+test('compensa a transformação local na bind matrix do modelo combinado', () => {
+  const bind = new T.Matrix4().makeTranslation(1,2,3)
+  const relative = new T.Matrix4().makeScale(2,3,4)
+  assert.ok(spideruniverseBindMatrix(bind,relative).equals(
+    bind.clone().multiply(relative.clone().invert())
+  ))
 })

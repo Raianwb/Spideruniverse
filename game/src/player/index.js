@@ -22,11 +22,28 @@ const u = value => ({value})
 // `sewn` is the figure already cut from this model elsewhere (cut.js).
 function assemble(asset, uniforms, look, sewn = null) {
   const table = cuttingTable(asset)
-  uniforms.scan = u(table.source.material.map)
-  const actor = table.finish(layers(uniforms, look.portrait, look.accent), sewn ?? cut(table, look))
-  if (look.accent) accent(actor, look.accent)
+  const scanMaterial = (Array.isArray(table.source.material)
+    ? table.source.material.find(material => material?.map)
+    : table.source.material)
+  uniforms.scan = u(scanMaterial?.map ?? new T.Texture())
+  const nativeModel = !look || Object.keys(look).length === 0
+  const actor = nativeModel
+    ? table.source
+    : table.finish(layers(uniforms, look.portrait, look.accent), sewn ?? cut(table, look))
+  if (nativeModel) {
+    // The original Miles Morales GLB is the visible character, not just the
+    // cutting scan used to fabricate Rook. Preserve its PBR materials and rig.
+    actor.name = 'MilesMorales'
+    const vertices = actor.geometry.getAttribute('position').count
+    actor.geometry.setAttribute('pigment',
+      new T.Float32BufferAttribute(new Float32Array(vertices * 4), 4))
+    actor.userData.parts = new Uint8Array(vertices)
+    actor.userData.accent = null
+  } else {
+    if (look.accent) accent(actor, look.accent)
+    actor.customDepthMaterial = depth(uniforms)
+  }
   actor.castShadow = true
-  actor.customDepthMaterial = depth(uniforms)
 
   // Track each outlet with the same two weights as the tailored cuff.
   const exits = [1,-1].map(side => {
@@ -39,7 +56,7 @@ function assemble(asset, uniforms, look, sewn = null) {
     }
     return sockets
   })
-  return { actor, bones:table.bones, bind:table.bind, exits }
+  return { actor, bones:table.bones, bind:table.bind, exits, nativeModel }
 }
 
 // A person's own colour on the jacket's turquoise details (Rook keeps hers).
@@ -63,7 +80,7 @@ function accent(actor, hex) {
 // given, is their figure cut already (cut.js, away()).
 export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
   const root = new T.Group()
-  root.name = 'Rook'
+  root.name = 'Miles Morales'
   root.add(asset.scene)
   // A person may stand a little taller or shorter: the drawn figure only.
   if (look.height) asset.scene.scale.setScalar(look.height)
@@ -74,7 +91,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     look:u(new T.Vector4()), motion:u(new T.Vector4()), recognition:u(new T.Vector3()),
     flow:u(new T.Vector3()), curlLag:u(new T.Vector3()), damp:u(new T.Vector2(-1e4,0))
   }
-  const {actor,bones,bind,exits} = assemble(asset,uniforms,look,sewn)
+  const {actor,bones,bind,exits,nativeModel} = assemble(asset,uniforms,look,sewn)
   // Its own shadow from fewer triangles, once play has begun (shade.js).
   figureShadows.add(actor)
   const feet = [new T.Vector3(), new T.Vector3()]
@@ -82,7 +99,8 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
   const table = {bones,bind}
   const animate = movement({table,root,uniforms,feet,eyes})
   const groove = dance(table.rig)
-  const follow = hairSpring(table,root)
+  // Miles's hair is already part of the GLB and follows its imported rig.
+  const follow = nativeModel ? ()=>{} : hairSpring(table,root)
   const hold = poseHold(bones)
   const direct = director()
   const bounds = bounded({table,root,feet,eyes})
@@ -103,6 +121,8 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     if (typeof set === 'string') set = outfit(set)
     set ||= dusk
     if (set === worn) return
+    // The imported Miles costume is authored in the GLB, not the procedural wardrobe.
+    if (nativeModel) { worn = set; return }
     const pigment = actor.geometry.getAttribute('pigment')
     cut ??= pigment.array.slice()
     dress(pigment.array,cut,actor.userData.parts,set)

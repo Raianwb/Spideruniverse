@@ -153,6 +153,41 @@ export function mergeSpideruniverseParts(geometries) {
   return merged
 }
 
+// Keep each imported primitive's original material and index range when
+// the six skinned parts are merged into one draw-ready mesh.
+export function preserveSpideruniverseMaterials(meshes, geometries, merged) {
+  if (meshes.length !== geometries.length) throw new Error('Quantidade de malhas e geometrias incompatível.')
+  const materials = []
+  const materialIndex = material => {
+    let index = materials.indexOf(material)
+    if (index < 0) { index = materials.length; materials.push(material) }
+    return index
+  }
+  let offset = 0
+  for (const [i, mesh] of meshes.entries()) {
+    const geometry = geometries[i]
+    const slots = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    const count = geometry.index?.count ?? geometry.getAttribute('position')?.count ?? 0
+    const groups = geometry.groups?.length ? geometry.groups : [{start:0,count,materialIndex:0}]
+    for (const group of groups) {
+      const material = slots[group.materialIndex] ?? slots[0]
+      if (!material) throw new Error(`Material ausente na parte ${i + 1} do modelo.`)
+      if (!Number.isInteger(group.start) || !Number.isInteger(group.count) ||
+          group.start < 0 || group.count < 0 || group.start + group.count > count) {
+        throw new Error(`Grupo de material inválido na parte ${i + 1} do modelo.`)
+      }
+      merged.addGroup(offset + group.start, group.count, materialIndex(material))
+    }
+    offset += count
+  }
+  if (!materials.length) throw new Error('Modelo sem materiais renderizáveis.')
+  return materials
+}
+
+export function spideruniverseBindMatrix(bindMatrix, relativeTransform) {
+  return bindMatrix.clone().multiply(relativeTransform.clone().invert())
+}
+
 // The imported Miles Morales file uses a Mixamo skeleton and six skinned mesh parts.
 // Combine the parts before the procedural tailoring pass and map the Mixamo joints
 // to the stable names used by Spideruniverse's movement, rope and outfit systems.
@@ -251,9 +286,13 @@ function prepareSpideruniverseScan(asset) {
     return geometry
   })
 
-  let geometry
+  let geometry, materials
   try {
     geometry = mergeSpideruniverseParts(geometries)
+    materials = preserveSpideruniverseMaterials(meshes, geometries, geometry)
+  } catch (error) {
+    geometry?.dispose()
+    throw error
   } finally {
     for (const item of geometries) item.dispose()
   }
@@ -263,9 +302,10 @@ function prepareSpideruniverseScan(asset) {
     throw new Error('A geometria combinada ficou sem vértices.')
   }
 
-  const merged = new T.SkinnedMesh(geometry, source.material)
+  const merged = new T.SkinnedMesh(geometry, materials)
   merged.name = 'SpideruniversePlayerMesh'
-  merged.bind(source.skeleton, source.bindMatrix)
+  const sourceRelative = sceneInverse.clone().multiply(source.matrixWorld)
+  merged.bind(source.skeleton, spideruniverseBindMatrix(source.bindMatrix, sourceRelative))
 
   for (const mesh of meshes) mesh.removeFromParent()
   asset.scene.add(merged)

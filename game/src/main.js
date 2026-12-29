@@ -474,7 +474,7 @@ function realtime(ctx,game,wardrobe){
   // Only local course links are handled; room invites do not exist offline.
   addEventListener('hashchange',()=>{if(linkedMap())location.reload()})
 
-  let prev=performance.now(),lastStep=prev,pending=0,refresh=false,resize=false,moved=false
+  let prev=performance.now(),lastStep=prev,pending=0,refresh=false,resize=false,moved=false,frameError=false
   // A streamed city is arriving while it has tiles or layers on their way in.
   const pace=gfx.pace(ctx.renderer,()=>{resize=true},()=>ctx.island?.pending>0)
 
@@ -525,9 +525,10 @@ function realtime(ctx,game,wardrobe){
   fit()
   sync()
   function paint(now){
-    if(lost)return
+    if(lost||frameError)return
     const called=performance.now()
     requestAnimationFrame(paint)
+    try {
     if(document.hidden)return
     report?.turn()
     // The local map control remains visible while the game is active.
@@ -625,6 +626,13 @@ function realtime(ctx,game,wardrobe){
       // of it the main thread used. A new scale applies from the next frame.
       pace.frame(span,frame.step+frame.render,now)
       report?.played(span,performance.now()-called)
+    }
+    } catch (error) {
+      frameError = true
+      state.paused = true
+      console.error('[Spideruniverse] Falha no ciclo de frames', error)
+      const detail = error?.stack || error?.message || String(error)
+      failed('O jogo foi pausado após uma falha durante a atualização da cena:\n' + detail, error)
     }
   }
   requestAnimationFrame(paint)
