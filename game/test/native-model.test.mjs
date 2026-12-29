@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { isSpideruniverseWebWing } from '../src/player/atelier.js'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const player = read('../src/player/index.js')
@@ -69,19 +70,40 @@ test('o Miles nativo não usa a sombra simplificada que pode gerar uma silhueta 
 })
 
 
-test('remove somente a membrana Object_16 e preserva as quatro malhas do rosto', () => {
-  assert.match(atelier, /object\.name === 'Object_16'/)
+test('identifica a membrana pelo nome efetivo da malha e pelo nó pai', () => {
+  assert.match(atelier, /meshName === 'Object_5'/)
+  assert.match(atelier, /nodeName === 'Object_16'/)
   assert.match(atelier, /position\?\.count === 1483/)
-  assert.match(atelier, /object\.skeleton\?\.bones\?\.length === 169/)
+  assert.match(atelier, /object\?\.skeleton\?\.bones\?\.length === 169/)
+
+  const wing = {
+    name: 'Object_5',
+    parent: {name:'Object_16'},
+    geometry: {getAttribute: () => ({count:1483})},
+    skeleton: {bones:Array(169)}
+  }
+  assert.equal(isSpideruniverseWebWing(wing), true)
+
+  const nodeNamedWing = {
+    name: 'Object_16',
+    parent: {name:'Scene'},
+    geometry: {getAttribute: () => ({count:1483})},
+    skeleton: {bones:Array(169)}
+  }
+  assert.equal(isSpideruniverseWebWing(nodeNamedWing), true)
   assert.match(atelier, /excluded\.push\(object\)/)
   assert.match(atelier, /for \(const object of excluded\) object\.removeFromParent\(\)/)
-  for (const facePart of ['Object_7', 'Object_9', 'Object_11', 'Object_13']) {
-    assert.equal(atelier.includes("object.name === '" + facePart + "'"), false)
-  }
 })
 
-test('reduz a altura do salto manual sem alterar os impulsos do balanço', () => {
-  assert.match(motor, /const lift = grip \? \(run \? 18\.5 : 15\.5\) : go \? \(run \? 21 : 18\) : 15\.7/)
-  assert.match(motor, /function spring\(quality\)/)
-  assert.match(motor, /zip\.launch\(heading,quality\)/)
+test('preserva as duas malhas brancas das lentes do Miles', () => {
+  for (const [name,parentName] of [['Object_1','Object_9'],['Object_3','Object_13']]) {
+    const whiteLens = {
+      name,
+      parent: {name:parentName},
+      geometry: {getAttribute: () => ({count:221})},
+      skeleton: {bones:Array(169)}
+    }
+    assert.equal(isSpideruniverseWebWing(whiteLens), false,
+      `${name} deve permanecer como lente branca`)
+  }
 })

@@ -191,6 +191,20 @@ export function spideruniverseBindMatrix(bindMatrix, relativeTransform) {
 // The imported Miles Morales file uses a Mixamo skeleton and six skinned mesh parts.
 // Combine the parts before the procedural tailoring pass and map the Mixamo joints
 // to the stable names used by Spideruniverse's movement, rope and outfit systems.
+// The GLB node is Object_16; its mesh definition is Object_5.
+// GLTFLoader may assign the SkinnedMesh the mesh name, not the node name.
+export function isSpideruniverseWebWing(object) {
+  const position = object?.geometry?.getAttribute?.('position')
+  const meshName = object?.name
+  const nodeName = object?.parent?.name
+  const identity = meshName === 'Object_5' ||
+    meshName === 'Object_16' ||
+    nodeName === 'Object_16'
+  return identity &&
+    position?.count === 1483 &&
+    object?.skeleton?.bones?.length === 169
+}
+
 function prepareSpideruniverseScan(asset) {
   asset.scene.updateMatrixWorld(true)
 
@@ -202,9 +216,7 @@ function prepareSpideruniverseScan(asset) {
     if (!object.isSkinnedMesh) return
 
     const position = object.geometry?.getAttribute?.('position')
-    const isWebWing = object.name === 'Object_16' &&
-      position?.count === 1483 &&
-      object.skeleton?.bones?.length === 169
+    const isWebWing = isSpideruniverseWebWing(object)
     if (isWebWing) {
       excluded.push(object)
       return

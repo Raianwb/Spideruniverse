@@ -178,6 +178,24 @@ test('valida as seis malhas do GLB real do Miles Morales', async () => {
   assert.ok(meshNodes.every(node => node.skin === 0),
     'As seis partes devem compartilhar o mesmo esqueleto')
 
+  const webWingNode = meshNodes.find(node => node.name === 'Object_16')
+  assert.ok(webWingNode, 'O nó da membrana deve existir no GLB original')
+  assert.equal(doc.meshes[webWingNode.mesh].name, 'Object_5',
+    'O SkinnedMesh tem o nome Object_5, diferente do nó Object_16')
+  const wingPrimitive = doc.meshes[webWingNode.mesh].primitives[0]
+  assert.equal(doc.accessors[wingPrimitive.attributes.POSITION].count, 1483)
+  assert.equal(doc.skins[0].joints.length, 169)
+
+  for (const nodeName of ['Object_9', 'Object_13']) {
+    const eyeNode = meshNodes.find(node => node.name === nodeName)
+    assert.ok(eyeNode, `Malha branca da lente ausente: ${nodeName}`)
+    const eyePrimitive = doc.meshes[eyeNode.mesh].primitives[0]
+    assert.equal(eyePrimitive.material, 0,
+      `A lente ${nodeName} deve manter o material branco original`)
+  }
+  assert.equal(doc.materials[0]?.pbrMetallicRoughness?.baseColorFactor, undefined,
+    'O material branco das lentes usa o fator branco padrão do glTF')
+
   const geometries = []
 
   for (const node of meshNodes) {
