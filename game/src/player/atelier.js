@@ -205,6 +205,38 @@ export function isSpideruniverseWebWing(object) {
     object?.skeleton?.bones?.length === 169
 }
 
+// The eye meshes partially intersect the face shell in the source GLB.
+// Lift bases and white lenses along their authored vertex normals so the
+// face shell cannot depth-occlude them. The original texture image is untouched.
+export function liftSpideruniverseEyeGeometry(geometry, meshName) {
+  const offset = ({
+    Object_0:0.003,
+    Object_1:0.006,
+    Object_2:0.003,
+    Object_3:0.006
+  })[meshName]
+  if (!offset) return 0
+
+  const position = geometry?.getAttribute?.('position')
+  const normal = geometry?.getAttribute?.('normal')
+  if (!position || !normal || position.count !== normal.count) {
+    throw new Error(`Geometria facial ${meshName} sem POSITION/NORMAL compatíveis.`)
+  }
+
+  for (let i = 0; i < position.count; i++) {
+    position.setXYZ(
+      i,
+      position.getX(i) + normal.getX(i) * offset,
+      position.getY(i) + normal.getY(i) * offset,
+      position.getZ(i) + normal.getZ(i) * offset
+    )
+  }
+  position.needsUpdate = true
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+  return offset
+}
+
 function prepareSpideruniverseScan(asset) {
   asset.scene.updateMatrixWorld(true)
 
@@ -304,6 +336,7 @@ function prepareSpideruniverseScan(asset) {
       )
     }
 
+    liftSpideruniverseEyeGeometry(geometry, mesh.name)
     const relative = sceneInverse.clone().multiply(mesh.matrixWorld)
     geometry.applyMatrix4(relative)
     return geometry

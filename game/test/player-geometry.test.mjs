@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {readFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {NodeIO} from '@gltf-transform/core'
+import {ALL_EXTENSIONS} from '@gltf-transform/extensions'
+import {removeSpideruniverseWebWing} from '../scripts/player-model.mjs'
+import {liftSpideruniverseEyeGeometry} from '../src/player/atelier.js'
 import { mergeSpideruniverseParts, preserveSpideruniverseMaterials, spideruniverseBindMatrix } from '../src/player/atelier.js'
 
 function part(offset, interleaved = false, indexed = true) {
@@ -311,4 +317,59 @@ test('compensa a transformação local na bind matrix do modelo combinado', () =
   assert.ok(spideruniverseBindMatrix(bind,relative).equals(
     bind.clone().multiply(relative.clone().invert())
   ))
+})
+
+
+test('remove Object_16 do GLB original, preserva lentes e bytes da textura', async () => {
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+  const file = fileURLToPath(new URL('../models/SpideruniversePlayer.glb', import.meta.url))
+  const doc = await io.read(file)
+  const texturesBefore = doc.getRoot().listTextures().map(texture =>
+    Buffer.from(texture.getImage() ?? [])
+  )
+
+  const result = removeSpideruniverseWebWing(doc)
+  assert.deepEqual(result,{nodeName:'Object_16',meshName:'Object_5',vertexCount:1483})
+
+  const nodes = doc.getRoot().listNodes()
+  const wing = nodes.find(node => node.getName() === 'Object_16')
+  assert.ok(wing)
+  assert.equal(wing.getMesh(),null)
+  assert.equal(wing.getSkin(),null)
+
+  for (const [nodeName,meshName] of [['Object_9','Object_1'],['Object_13','Object_3']]) {
+    const eye = nodes.find(node => node.getName() === nodeName)
+    assert.equal(eye?.getMesh()?.getName(),meshName)
+    assert.equal(eye.getMesh().listPrimitives()[0].getMaterial()?.getName(),'material_0')
+  }
+
+  const texturesAfter = doc.getRoot().listTextures().map(texture =>
+    Buffer.from(texture.getImage() ?? [])
+  )
+  assert.equal(texturesAfter.length,texturesBefore.length)
+  for (let i=0;i<texturesBefore.length;i++) {
+    assert.deepEqual(texturesAfter[i],texturesBefore[i],
+      'A remoção da geometria não pode modificar os bytes da textura original.')
+  }
+
+  const packSource = readFileSync(new URL('../scripts/pack.mjs',import.meta.url),'utf8')
+  assert.ok(packSource.indexOf('removeSpideruniverseWebWing(doc)') <
+    packSource.indexOf('split(await encode(doc))'))
+})
+
+test('afasta bases e lentes brancas da cabeça sem alterar as outras malhas', () => {
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0],3))
+  geometry.setAttribute('normal',new T.Float32BufferAttribute([0,0,1,0,1,0],3))
+  assert.equal(liftSpideruniverseEyeGeometry(geometry,'Object_0'),0.003)
+  assert.equal(liftSpideruniverseEyeGeometry(geometry,'Object_1'),0.006)
+  const actual = Array.from(geometry.getAttribute('position').array)
+  const expected = [0,0,0.009,1,0.009,0]
+  assert.equal(actual.length, expected.length)
+  actual.forEach((value, index) => {
+    assert.ok(Math.abs(value - expected[index]) < 0.000001,
+      'Coordenada '+index+' fora da tolerância: '+value)
+  })
+  assert.equal(liftSpideruniverseEyeGeometry(geometry,'Object_4'),0)
+  geometry.dispose()
 })

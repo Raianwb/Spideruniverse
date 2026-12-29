@@ -9,6 +9,7 @@ import {dedup,meshopt,prune,resample} from '@gltf-transform/functions'
 import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
 import sharp from 'sharp'
 import {spideruniverseRigName} from '../src/player/rig.js'
+import {removeSpideruniverseWebWing} from './player-model.mjs'
 
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready])
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS)
@@ -38,6 +39,8 @@ async function pack(){
   const doc=await io.read('out/scans/SpideruniversePlayer.glb').catch(()=>{
     throw Error('Missing out/scans/SpideruniversePlayer.glb. See game/models/README.md.')
   })
+  const removedWing=removeSpideruniverseWebWing(doc)
+  console.log(`Removed ${removedWing.nodeName}/${removedWing.meshName}: ${removedWing.vertexCount} vertices; white eye meshes retained.`)
   const materials=doc.getRoot().listMaterials()
   for(const material of materials)material.setNormalTexture(null)
   // The uploaded Miles Morales GLB has three materials and one embedded
@@ -46,6 +49,14 @@ async function pack(){
   if(!materials.some(material=>material.getBaseColorTexture())||
     doc.getRoot().listSkins().length!==1)throw Error('Expected one textured Mixamo player rig')
   const {descriptor,bytes}=split(await encode(doc))
+  const wingStillPacked=descriptor.nodes.some(n=>n.name==='Object_16'&&Number.isInteger(n.mesh)) ||
+    descriptor.meshes.some(mesh=>mesh.name==='Object_5')
+  if(wingStillPacked)throw Error('Object_16/Object_5 ainda está presente no pacote final')
+  for(const [nodeName,meshName] of [['Object_9','Object_1'],['Object_13','Object_3']]){
+    const eye=descriptor.nodes.find(n=>n.name===nodeName)
+    if(!eye||!Number.isInteger(eye.mesh)||descriptor.meshes[eye.mesh]?.name!==meshName)
+      throw Error('A malha branca '+nodeName+'/'+meshName+' foi perdida no empacotamento')
+  }
   const skinned=descriptor.nodes.some(n=>Number.isInteger(n.mesh)&&Number.isInteger(n.skin))
   const skin=descriptor.skins?.[0]
   const jointNames=new Set((skin?.joints??[]).map(index=>spideruniverseRigName(descriptor.nodes[index]?.name??'')))
