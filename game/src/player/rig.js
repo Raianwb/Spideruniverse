@@ -6,6 +6,9 @@ const FIXED = {
   spine2: 'spine_03',
   neck: 'neck',
   head: 'head',
+  headtopend: 'head_end',
+  lefttoeend: 'foot_end_l',
+  righttoeend: 'foot_end_r',
   leftshoulder: 'shoulder_l',
   leftarm: 'upperarm_l',
   leftforearm: 'lowerarm_l',
@@ -40,12 +43,14 @@ export function spideruniverseRigName(value) {
   if (FIXED[key]) return FIXED[key]
 
   const finger = key.match(
-    /^(left|right)hand(thumb|index|middle|ring|pinky)([123])$/
+    /^(left|right)hand(thumb|index|middle|ring|pinky)([1234])$/
   )
 
   if (finger) {
     const side = finger[1] === 'left' ? 'l' : 'r'
-    return `${finger[2]}_0${finger[3]}_${side}`
+    return finger[3] === '4'
+      ? `${finger[2]}_end_${side}`
+      : `${finger[2]}_0${finger[3]}_${side}`
   }
 
   // Some exporters append a numeric node ID without a separator.

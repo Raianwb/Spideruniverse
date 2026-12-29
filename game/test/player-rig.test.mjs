@@ -37,7 +37,20 @@ const cases = [
   ['mixamorig:RightHandIndex1_53', 'index_01_r'],
   ['mixamorig:RightHandMiddle2_56', 'middle_02_r'],
   ['mixamorig:RightHandRing3_59', 'ring_03_r'],
-  ['mixamorig:RightHandPinky1_65', 'pinky_01_r']
+  ['mixamorig:RightHandPinky1_65', 'pinky_01_r'],
+  ['mixamorig:LeftHandThumb4_7', 'thumb_end_l'],
+  ['mixamorig:LeftHandIndex4_11', 'index_end_l'],
+  ['mixamorig:LeftHandMiddle4_15', 'middle_end_l'],
+  ['mixamorig:LeftHandRing4_19', 'ring_end_l'],
+  ['mixamorig:LeftHandPinky4_23', 'pinky_end_l'],
+  ['mixamorig:RightHandThumb4_46', 'thumb_end_r'],
+  ['mixamorig:RightHandIndex4_50', 'index_end_r'],
+  ['mixamorig:RightHandMiddle4_54', 'middle_end_r'],
+  ['mixamorig:RightHandRing4_58', 'ring_end_r'],
+  ['mixamorig:RightHandPinky4_62', 'pinky_end_r'],
+  ['mixamorig:HeadTop_End_4', 'head_end'],
+  ['mixamorig:LeftToe_End_88', 'foot_end_l'],
+  ['mixamorig:RightToe_End_93', 'foot_end_r']
 ]
 
 test('maps the Miles Morales Mixamo skeleton to Spideruniverse names', () => {

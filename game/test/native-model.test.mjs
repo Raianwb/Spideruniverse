@@ -23,3 +23,34 @@ test('falhas no loop de frames são exibidas sem repetição infinita', () => {
   assert.match(paint, /frameError = true/)
   assert.match(paint, /failed\(/)
 })
+
+
+const rig = read('../src/player/rig.js')
+const acrobat = read('../src/player/acrobat.js')
+const render = read('../src/render/index.js')
+const motor = read('../src/game/motor.js')
+
+test('o rig reconhece a quarta falange exigida pelo solver acrobático', () => {
+  assert.match(rig, /\(\[1234\]\)/)
+  assert.match(rig, /finger\[3\] === '4'/)
+  assert.match(rig, /_end_\$\{side\}/)
+  assert.match(acrobat, /joints\[name\];joint\?\.parent/)
+  assert.match(acrobat, /middle_end/)
+})
+
+test('a leitura do pai do personagem não quebra quando o topo do rig falta', () => {
+  assert.match(player, /bones\.find\(b => b && !b\.parent\?\.isBone\) \?\? bones\.find\(Boolean\)/)
+  assert.match(player, /parent\?\.matrixWorld/)
+  assert.match(player, /new T\.Matrix4\(\)/)
+})
+
+test('o modelo PBR recebe luz ambiente e direcional na cena', () => {
+  assert.match(render, /new T\.HemisphereLight/)
+  assert.match(render, /new T\.DirectionalLight/)
+  assert.match(render, /characterKey\.position\.copy\(u\.sun\.value\)/)
+})
+
+test('a velocidade padrão foi reduzida e a corrida continua disponível', () => {
+  assert.match(motor, /PHYSICS_VERSION = '2\.9'/)
+  assert.match(motor, /input\.walk \? 2\.0 : input\.run \? 17\.4 : 3\.2/)
+})

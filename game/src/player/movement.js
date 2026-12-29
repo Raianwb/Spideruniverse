@@ -22,9 +22,10 @@ const brakeWeight=speed=>smooth(topSpeed,topSpeed+3.1,speed)
 function skeleton({bones,bind}) {
   const joints = {}
   for(const [i,b] of bones.entries()) {
+    if (!b) throw new Error(`Junta ${i} ausente no esqueleto do personagem.`)
     const p=V(), q=Q()
     if(b.name!=='root') bind[i].decompose(p,q,V())
-    const parent=joints[b.parent.name]
+    const parent=joints[b.parent?.name]
     const joint=joints[b.name]={p,q,goal:q.clone(),b,parent}
     const inv=parent ? parent.q.clone().invert() : Q()
     b.position.copy(p)

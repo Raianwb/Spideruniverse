@@ -836,7 +836,7 @@ export function acrobat({rig,root,uniforms}) {
   function clearWall(distance) {
     const depth=(name,radius)=>{
       contactPoint.set(0,0,0)
-      for(let joint=joints[name];joint.parent;joint=joint.parent)
+      for(let joint=joints[name];joint?.parent;joint=joint.parent)
         contactPoint.applyQuaternion(joint.b.quaternion).add(joint.b.position)
       return contactPoint.z+radius
     }
@@ -1088,7 +1088,7 @@ export function acrobat({rig,root,uniforms}) {
   const grasp=V()
   function locate(name,out) {
     out.set(0,0,0)
-    for(let joint=joints[name];joint.parent;joint=joint.parent)
+    for(let joint=joints[name];joint?.parent;joint=joint.parent)
       out.applyQuaternion(joint.b.quaternion).add(joint.b.position)
     return out
   }

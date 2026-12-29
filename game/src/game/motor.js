@@ -15,14 +15,14 @@ import { wallRun } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '2.8'
+export const PHYSICS_VERSION = '2.9'
 
 export const G = 23.5
 const { clamp } = MathUtils
 const home = new Vector3(-1.5,0,13.5)
 const flat = v => Math.hypot(v.x,v.z)
 const onFoot = state => state === 'ground' || state === 'land'
-const pace = input => input.walk ? 2.55 : input.run ? 17.4 : 7.6
+const pace = input => input.walk ? 2.0 : input.run ? 17.4 : 3.2
 // Free flight: below AIR_HOP m/s a jump is steered directly. Above
 // AIR_CARRY the path can only be bent, by AIR_LEAN m/s² of sideways pull
 // and never faster than AIR_TURN rad/s.

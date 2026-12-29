@@ -137,8 +137,11 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
   // sockets, and the uniforms, with the frame the skeleton hangs in.
   function pattern() {
     root.updateMatrixWorld(true)
-    const top = bones.find(b => !b.parent?.isBone)
-    const hang = root.matrixWorld.clone().invert().multiply(top.parent.matrixWorld)
+    const top = bones.find(b => b && !b.parent?.isBone) ?? bones.find(Boolean)
+    const parent = top?.parent
+    const hang = parent?.matrixWorld
+      ? root.matrixWorld.clone().invert().multiply(parent.matrixWorld)
+      : new T.Matrix4()
     cut ??= actor.geometry.getAttribute('pigment').array.slice()
     return { mesh:actor, bones, bind, exits, uniforms, hang, cut, parts:actor.userData.parts, accent:actor.userData.accent }
   }
