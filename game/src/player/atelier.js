@@ -23,83 +23,116 @@ export const FACE = 6, HAND = 7, DENIM = 8, JACKET = 9, HOOD = 10, PRINT = 11, L
 export const ribbon = (a,b,t) => [a,1-sat(t),b,sat(t)]
 
 
-// Combina atributos e índices sem depender das restrições de
-// compatibilidade interna de BufferGeometryUtils.mergeGeometries().
+
+// Combina geometrias do GLB, validando os atributos antes de os acessar.
+// Suporta BufferAttribute, InterleavedBufferAttribute e índices mistos.
 export function mergeSpideruniverseParts(geometries) {
-  if (!geometries.length) {
-    throw new Error('Nenhuma geometria foi fornecida para combinação.')
+  if (!Array.isArray(geometries) || !geometries.length) {
+    throw new Error('Nenhuma geometria válida foi fornecida.')
   }
 
-  const names = Object.keys(geometries[0].attributes).sort()
-  const indexed = geometries.map(g => Boolean(g.index))
+  const positions = geometries.map((geometry, i) => {
+    const position = geometry?.getAttribute?.('position')
+    if (!position || !Number.isInteger(position.count) || position.count < 1) {
+      const attrs = Object.keys(geometry?.attributes ?? {}).join(', ')
+      throw new Error(
+        `Parte ${i + 1} sem POSITION válido. Atributos encontrados: ${attrs || 'nenhum'}.`
+      )
+    }
+    return position
+  })
 
-  if (indexed.some(Boolean) && !indexed.every(Boolean)) {
-    throw new Error('As partes do modelo misturam geometrias indexadas e não indexadas.')
+  const names = Object.keys(geometries[0].attributes ?? {}).sort()
+  if (!names.includes('position')) {
+    throw new Error('A primeira parte do modelo não contém POSITION.')
   }
 
-  const merged = new T.BufferGeometry()
-  const vertexCounts = geometries.map(g => g.attributes.position.count)
-  const totalVertices = vertexCounts.reduce((a,b) => a+b, 0)
+  const signature = names.join('|')
+  for (let i = 0; i < geometries.length; i++) {
+    const geometry = geometries[i]
+    const current = Object.keys(geometry.attributes ?? {}).sort()
 
-  for (const name of names) {
-    const first = geometries[0].attributes[name]
-    const itemSize = first.itemSize
-    const normalized = first.normalized
-    const ArrayType = first.array.constructor
+    if (current.join('|') !== signature) {
+      throw new Error(
+        `Atributos incompatíveis na parte ${i + 1}: ` +
+        `esperado [${signature}], encontrado [${current.join('|')}].`
+      )
+    }
 
-    for (const [i, geometry] of geometries.entries()) {
-      const attr = geometry.attributes[name]
-      if (!attr || attr.itemSize !== itemSize ||
-          attr.normalized !== normalized) {
+    for (const name of names) {
+      const attr = geometry.getAttribute(name)
+      const reference = geometries[0].getAttribute(name)
+
+      if (!attr || attr.count !== positions[i].count ||
+          attr.itemSize !== reference.itemSize ||
+          attr.normalized !== reference.normalized ||
+          !attr.array || attr.array.constructor !== reference.array.constructor) {
         throw new Error(
-          `Atributo ${name} incompatível na parte ${i + 1} do modelo.`
+          `Atributo ${name} inválido ou incompatível na parte ${i + 1}.`
         )
       }
     }
+  }
 
-    const output = new ArrayType(totalVertices * itemSize)
-    let offset = 0
+  const vertexCounts = positions.map(position => position.count)
+  const totalVertices = vertexCounts.reduce((a, b) => a + b, 0)
+  const merged = new T.BufferGeometry()
+
+  for (const name of names) {
+    const first = geometries[0].getAttribute(name)
+    const itemSize = first.itemSize
+    const output = new first.array.constructor(totalVertices * itemSize)
+    let outputOffset = 0
 
     for (const geometry of geometries) {
-      const attr = geometry.attributes[name]
-      const count = attr.count
+      const attr = geometry.getAttribute(name)
+      const source = attr.array
+      const stride = attr.isInterleavedBufferAttribute
+        ? attr.data.stride
+        : attr.itemSize
+      const base = attr.isInterleavedBufferAttribute ? attr.offset : 0
 
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < attr.count; i++) {
         for (let c = 0; c < itemSize; c++) {
-          const value = attr.isInterleavedBufferAttribute
-            ? attr.data.array[i * attr.data.stride + attr.offset + c]
-            : attr.array[i * itemSize + c]
-          output[offset++] = value
+          output[outputOffset++] = source[i * stride + base + c]
         }
       }
     }
 
-    const attribute = new T.BufferAttribute(output, itemSize, normalized)
-    if (first.gpuType !== undefined) attribute.gpuType = first.gpuType
-    merged.setAttribute(name, attribute)
-  }
-
-  if (indexed.every(Boolean)) {
-    const totalIndices = geometries.reduce(
-      (sum, g) => sum + g.index.count, 0
+    merged.setAttribute(
+      name,
+      new T.BufferAttribute(output, itemSize, first.normalized)
     )
-    const indices = new Uint32Array(totalIndices)
-    let offset = 0
-    let vertexOffset = 0
-
-    for (let i = 0; i < geometries.length; i++) {
-      const index = geometries[i].index
-      for (let j = 0; j < index.count; j++) {
-        indices[offset++] = index.getX(j) + vertexOffset
-      }
-      vertexOffset += vertexCounts[i]
-    }
-
-    merged.setIndex(new T.BufferAttribute(indices, 1))
   }
 
+  // Mantém a topologia mesmo se alguma parte vier sem índice.
+  const totalIndices = geometries.reduce(
+    (sum, geometry, i) => sum + (geometry.index?.count ?? vertexCounts[i]),
+    0
+  )
+  const indices = new Uint32Array(totalIndices)
+  let indexOffset = 0
+  let vertexOffset = 0
+
+  for (let i = 0; i < geometries.length; i++) {
+    const geometry = geometries[i]
+    if (geometry.index) {
+      for (let j = 0; j < geometry.index.count; j++) {
+        indices[indexOffset++] = geometry.index.getX(j) + vertexOffset
+      }
+    } else {
+      for (let j = 0; j < vertexCounts[i]; j++) {
+        indices[indexOffset++] = j + vertexOffset
+      }
+    }
+    vertexOffset += vertexCounts[i]
+  }
+
+  merged.setIndex(new T.BufferAttribute(indices, 1))
+  merged.setDrawRange(0, totalIndices)
   merged.computeBoundingBox()
   merged.computeBoundingSphere()
+
   return merged
 }
 
@@ -108,19 +141,64 @@ export function mergeSpideruniverseParts(geometries) {
 // to the stable names used by Spideruniverse's movement, rope and outfit systems.
 function prepareSpideruniverseScan(asset) {
   asset.scene.updateMatrixWorld(true)
-  const meshes = []
-  asset.scene.traverse(object => {
-    if (object.isSkinnedMesh) meshes.push(object)
-  })
-  if (!meshes.length) throw new Error('O modelo Spideruniverse precisa conter malhas com esqueleto (SkinnedMesh).')
 
-  // The large body mesh carries the embedded 1024×1024 base-colour texture.
-  const source = meshes.find(mesh => mesh.material?.map) ??
-    [...meshes].sort((a,b) => b.geometry.getAttribute('position').count - a.geometry.getAttribute('position').count)[0]
-  const bones = source.skeleton.bones
-  const rawBoneNames = bones.map(bone => bone.name)
+  const meshes = []
+  const invalid = []
+
+  asset.scene.traverse(object => {
+    if (!object.isSkinnedMesh) return
+
+    const position = object.geometry?.getAttribute?.('position')
+    if (!position || !Number.isInteger(position.count) || position.count < 1) {
+      const attrs = Object.keys(object.geometry?.attributes ?? {}).join(', ')
+      invalid.push(`${object.name || 'malha sem nome'} [${attrs || 'sem atributos'}]`)
+      return
+    }
+    meshes.push(object)
+  })
+
+  if (invalid.length) {
+    console.warn('[Spideruniverse] Malhas esqueléticas sem POSITION ignoradas:', invalid)
+  }
+
+  if (!meshes.length) {
+    throw new Error('O modelo não contém nenhuma malha esquelética com POSITION válido.')
+  }
+
+  // The largest textured body mesh supplies the original colour map.
+  const hasTexture = mesh =>
+    (Array.isArray(mesh.material) ? mesh.material : [mesh.material])
+      .some(material => material?.map)
+
+  const source = meshes.find(hasTexture) ??
+    [...meshes].sort((a, b) =>
+      b.geometry.getAttribute('position').count -
+      a.geometry.getAttribute('position').count
+    )[0]
+
+  const bones = source.skeleton?.bones
+  if (!bones?.length) {
+    throw new Error('O modelo escolhido não contém um esqueleto válido.')
+  }
+
+  const mappedNames = bones.map(bone => spideruniverseRigName(bone.name))
+
+  // Every part must use the same joint order because all weights are merged.
+  for (const [i, mesh] of meshes.entries()) {
+    const otherBones = mesh.skeleton?.bones ?? []
+    const otherNames = otherBones.map(bone => spideruniverseRigName(bone.name))
+
+    if (otherNames.length !== mappedNames.length ||
+        otherNames.some((name, j) => name !== mappedNames[j])) {
+      throw new Error(
+        `Esqueleto incompatível na parte ${i + 1} (${mesh.name || 'sem nome'}): ` +
+        'a ordem das juntas não corresponde à malha principal.'
+      )
+    }
+  }
+
   for (const [i, bone] of bones.entries()) {
-    bone.name = spideruniverseRigName(rawBoneNames[i])
+    bone.name = mappedNames[i]
   }
 
   const required = [
@@ -132,33 +210,50 @@ function prepareSpideruniverseScan(asset) {
     ...['thumb','index','middle','ring','pinky'].flatMap(name =>
       ['l','r'].flatMap(side => [1,2,3].map(n => `${name}_0${n}_${side}`)))
   ]
-  const names = new Set(bones.map(bone => bone.name))
+
+  const names = new Set(mappedNames)
   const missing = required.filter(name => !names.has(name))
   if (missing.length) {
-    const sample = rawBoneNames.slice(0, 40).join(' | ')
-    throw new Error(
-      'Rig Mixamo incompatível; juntas ausentes: ' + missing.join(', ') +
-      '; nomes originais encontrados: ' + sample
-    )
+    throw new Error('Rig Mixamo incompatível; juntas ausentes: ' + missing.join(', '))
   }
 
   const sceneInverse = asset.scene.matrixWorld.clone().invert()
-  const geometries = meshes.map(mesh => {
+  const geometries = meshes.map((mesh, i) => {
     const geometry = mesh.geometry.clone()
+    const position = geometry.getAttribute('position')
+
+    if (!position || !position.count) {
+      geometry.dispose()
+      throw new Error(
+        `A parte ${i + 1} (${mesh.name || 'sem nome'}) perdeu POSITION durante a cópia.`
+      )
+    }
+
     const relative = sceneInverse.clone().multiply(mesh.matrixWorld)
     geometry.applyMatrix4(relative)
     return geometry
   })
-  const geometry = mergeSpideruniverseParts(geometries)
-  for (const item of geometries) item.dispose()
-  if (!geometry) throw new Error('Não foi possível combinar as seis partes do modelo 3D.')
+
+  let geometry
+  try {
+    geometry = mergeSpideruniverseParts(geometries)
+  } finally {
+    for (const item of geometries) item.dispose()
+  }
+
+  if (!geometry.getAttribute('position')?.count) {
+    geometry.dispose()
+    throw new Error('A geometria combinada ficou sem vértices.')
+  }
 
   const merged = new T.SkinnedMesh(geometry, source.material)
   merged.name = 'SpideruniversePlayerMesh'
   merged.bind(source.skeleton, source.bindMatrix)
+
   for (const mesh of meshes) mesh.removeFromParent()
   asset.scene.add(merged)
   asset.scene.updateMatrixWorld(true)
+
   return merged
 }
 
