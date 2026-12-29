@@ -83,9 +83,14 @@ test('combina malhas com UV somente na parte texturizada', () => {
     Array.from(uv.array.slice(0, 6)),
     [0, 0, 0, 0, 0, 0]
   )
-  assert.deepEqual(
-    Array.from(uv.array.slice(6, 12)),
-    [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+  const expectedUV = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+  const actualUV = Array.from(uv.array.slice(6, 12))
+
+  assert.ok(
+    actualUV.every((value, index) =>
+      Math.abs(value - expectedUV[index]) < 1e-6
+    ),
+    `UVs divergentes: ${actualUV.join(', ')}`
   )
   assert.deepEqual(
     Array.from(uv.array.slice(12, 18)),
