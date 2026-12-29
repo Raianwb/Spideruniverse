@@ -283,7 +283,7 @@ function arms(a,d,s,p,t,beat,sip){
     wrist.set(elbow.x+s*(.007+.047*swing)+.013*beat,
       elbow.y-.281*cos(lower),elbow.z-.281*sin(lower))
     tilt=.668*lower-.096+.118*sin(tau*p-.704)
-    turn=s*(.446-.14*spideruniverse-.117*manner)
+    turn=s*(.446-.14*swing-.117*manner)
     roll=-s*(.092+.084*beat+.066*swing)
   }else{
     const offset=bag?.115:.057

@@ -43,7 +43,7 @@ function assemble(asset, uniforms, look, sewn = null) {
     if (look.accent) accent(actor, look.accent)
     actor.customDepthMaterial = depth(uniforms)
   }
-  actor.castShadow = true
+  actor.castShadow = !nativeModel
 
   // Track each outlet with the same two weights as the tailored cuff.
   const exits = [1,-1].map(side => {
@@ -93,7 +93,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
   }
   const {actor,bones,bind,exits,nativeModel} = assemble(asset,uniforms,look,sewn)
   // Its own shadow from fewer triangles, once play has begun (shade.js).
-  figureShadows.add(actor)
+  if (!nativeModel) figureShadows.add(actor)
   const feet = [new T.Vector3(), new T.Vector3()]
   const eyes = new T.Vector3()
   const table = {bones,bind}

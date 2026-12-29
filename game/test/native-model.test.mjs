@@ -54,3 +54,15 @@ test('a velocidade padrão foi reduzida e a corrida continua disponível', () =>
   assert.match(motor, /PHYSICS_VERSION = '2\.9'/)
   assert.match(motor, /input\.walk \? 2\.0 : input\.run \? 17\.4 : 3\.2/)
 })
+
+
+test('o movimento dos pedestres usa swing e não uma variável global inexistente', () => {
+  const sidewalkPose = read('../src/world/sidewalk/pose.js')
+  assert.match(sidewalkPose, /turn=s\*\(\.446-\.14\*swing-\.117\*manner\)/)
+  assert.doesNotMatch(sidewalkPose, /\bspideruniverse\b/)
+})
+
+test('o Miles nativo não usa a sombra simplificada que pode gerar uma silhueta externa', () => {
+  assert.match(player, /actor\.castShadow = !nativeModel/)
+  assert.match(player, /if \(!nativeModel\) figureShadows\.add\(actor\)/)
+})
