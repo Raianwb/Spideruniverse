@@ -29,6 +29,7 @@ const rig = read('../src/player/rig.js')
 const acrobat = read('../src/player/acrobat.js')
 const render = read('../src/render/index.js')
 const motor = read('../src/game/motor.js')
+const atelier = read('../src/player/atelier.js')
 
 test('o rig reconhece a quarta falange exigida pelo solver acrobático', () => {
   assert.match(rig, /\(\[1234\]\)/)
@@ -51,7 +52,7 @@ test('o modelo PBR recebe luz ambiente e direcional na cena', () => {
 })
 
 test('a velocidade padrão foi reduzida e a corrida continua disponível', () => {
-  assert.match(motor, /PHYSICS_VERSION = '2\.9'/)
+  assert.ok(motor.includes("PHYSICS_VERSION = '3.0'"))
   assert.match(motor, /input\.walk \? 2\.0 : input\.run \? 17\.4 : 3\.2/)
 })
 
@@ -65,4 +66,22 @@ test('o movimento dos pedestres usa swing e não uma variável global inexistent
 test('o Miles nativo não usa a sombra simplificada que pode gerar uma silhueta externa', () => {
   assert.match(player, /actor\.castShadow = !nativeModel/)
   assert.match(player, /if \(!nativeModel\) figureShadows\.add\(actor\)/)
+})
+
+
+test('remove somente a membrana Object_16 e preserva as quatro malhas do rosto', () => {
+  assert.match(atelier, /object\.name === 'Object_16'/)
+  assert.match(atelier, /position\?\.count === 1483/)
+  assert.match(atelier, /object\.skeleton\?\.bones\?\.length === 169/)
+  assert.match(atelier, /excluded\.push\(object\)/)
+  assert.match(atelier, /for \(const object of excluded\) object\.removeFromParent\(\)/)
+  for (const facePart of ['Object_7', 'Object_9', 'Object_11', 'Object_13']) {
+    assert.equal(atelier.includes("object.name === '" + facePart + "'"), false)
+  }
+})
+
+test('reduz a altura do salto manual sem alterar os impulsos do balanço', () => {
+  assert.match(motor, /const lift = grip \? \(run \? 18\.5 : 15\.5\) : go \? \(run \? 21 : 18\) : 15\.7/)
+  assert.match(motor, /function spring\(quality\)/)
+  assert.match(motor, /zip\.launch\(heading,quality\)/)
 })

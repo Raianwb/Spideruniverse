@@ -15,7 +15,7 @@ import { wallRun } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '2.9'
+export const PHYSICS_VERSION = '3.0'
 
 export const G = 23.5
 const { clamp } = MathUtils
@@ -220,7 +220,7 @@ export function createMotor(ctx) {
         v.z = z+heading.z*carry
       }
     }
-    const lift = grip ? (run ? 22 : 18) : go ? (run ? 24.5 : 21) : 18.5
+    const lift = grip ? (run ? 18.5 : 15.5) : go ? (run ? 21 : 18) : 15.7
     takeOff(lift+(support?.s?.vy || 0))
   }
 

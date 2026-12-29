@@ -195,12 +195,20 @@ function prepareSpideruniverseScan(asset) {
   asset.scene.updateMatrixWorld(true)
 
   const meshes = []
+  const excluded = []
   const invalid = []
 
   asset.scene.traverse(object => {
     if (!object.isSkinnedMesh) return
 
     const position = object.geometry?.getAttribute?.('position')
+    const isWebWing = object.name === 'Object_16' &&
+      position?.count === 1483 &&
+      object.skeleton?.bones?.length === 169
+    if (isWebWing) {
+      excluded.push(object)
+      return
+    }
     if (!position || !Number.isInteger(position.count) || position.count < 1) {
       const attrs = Object.keys(object.geometry?.attributes ?? {}).join(', ')
       invalid.push(`${object.name || 'malha sem nome'} [${attrs || 'sem atributos'}]`)
@@ -208,6 +216,9 @@ function prepareSpideruniverseScan(asset) {
     }
     meshes.push(object)
   })
+
+  // Remove it after traversal so sibling nodes are not skipped.
+  for (const object of excluded) object.removeFromParent()
 
   if (invalid.length) {
     console.warn('[Spideruniverse] Malhas esqueléticas sem POSITION ignoradas:', invalid)
