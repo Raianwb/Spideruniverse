@@ -66,6 +66,34 @@ test('informa qual parte não possui POSITION', () => {
 })
 
 
+test('combina malhas com UV somente na parte texturizada', () => {
+  const a = part(0)
+  const b = part(2, true)
+  const c = part(4)
+
+  b.setAttribute('uv', new T.Float32BufferAttribute([
+    0.1, 0.2, 0.3, 0.4, 0.5, 0.6
+  ], 2))
+
+  const result = mergeSpideruniverseParts([a, b, c])
+  const uv = result.getAttribute('uv')
+
+  assert.equal(uv.count, 9)
+  assert.deepEqual(
+    Array.from(uv.array.slice(0, 6)),
+    [0, 0, 0, 0, 0, 0]
+  )
+  assert.deepEqual(
+    Array.from(uv.array.slice(6, 12)),
+    [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+  )
+  assert.deepEqual(
+    Array.from(uv.array.slice(12, 18)),
+    [0, 0, 0, 0, 0, 0]
+  )
+})
+
+
 test('valida as seis malhas do GLB real do Miles Morales', async () => {
   const { readFileSync } = await import('node:fs')
   const { spideruniverseRigName } = await import('../src/player/rig.js')
@@ -153,8 +181,13 @@ test('valida as seis malhas do GLB real do Miles Morales', async () => {
 
     const primitive = primitives[0]
     const geometry = new T.BufferGeometry()
+    const material = doc.materials?.[primitive.material]
+    const hasBaseColorTexture = Boolean(
+      material?.pbrMetallicRoughness?.baseColorTexture
+    )
 
     for (const [sourceName, index] of Object.entries(primitive.attributes)) {
+      if (sourceName === 'TEXCOORD_0' && !hasBaseColorTexture) continue
       const decoded = accessor(index)
       const targetName = names[sourceName] ?? sourceName
 
@@ -174,6 +207,12 @@ test('valida as seis malhas do GLB real do Miles Morales', async () => {
 
     geometries.push(geometry)
   }
+
+  assert.equal(
+    geometries.filter(g => g.getAttribute('uv')).length,
+    1,
+    'O teste deve reproduzir UV somente na malha com material texturizado'
+  )
 
   const expectedVertices = geometries.reduce(
     (sum, g) => sum + g.getAttribute('position').count, 0

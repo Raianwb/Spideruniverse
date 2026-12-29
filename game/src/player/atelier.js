@@ -34,58 +34,70 @@ export function mergeSpideruniverseParts(geometries) {
   const positions = geometries.map((geometry, i) => {
     const position = geometry?.getAttribute?.('position')
     if (!position || !Number.isInteger(position.count) || position.count < 1) {
-      const attrs = Object.keys(geometry?.attributes ?? {}).join(', ')
-      throw new Error(
-        `Parte ${i + 1} sem POSITION válido. Atributos encontrados: ${attrs || 'nenhum'}.`
-      )
+      throw new Error(`Parte ${i + 1} sem POSITION válido.`)
     }
     return position
   })
 
-  const names = Object.keys(geometries[0].attributes ?? {}).sort()
-  if (!names.includes('position')) {
-    throw new Error('A primeira parte do modelo não contém POSITION.')
-  }
+  // Use the union of attributes: the optimized GLB may retain UVs only
+  // on the textured mesh. Missing UVs are safely initialized to (0, 0).
+  const names = [...new Set(
+    geometries.flatMap(geometry => Object.keys(geometry.attributes ?? {}))
+  )].sort()
 
-  const signature = names.join('|')
-  for (let i = 0; i < geometries.length; i++) {
-    const geometry = geometries[i]
-    const current = Object.keys(geometry.attributes ?? {}).sort()
-
-    if (current.join('|') !== signature) {
-      throw new Error(
-        `Atributos incompatíveis na parte ${i + 1}: ` +
-        `esperado [${signature}], encontrado [${current.join('|')}].`
-      )
-    }
-
-    for (const name of names) {
-      const attr = geometry.getAttribute(name)
-      const reference = geometries[0].getAttribute(name)
-
-      if (!attr || attr.count !== positions[i].count ||
-          attr.itemSize !== reference.itemSize ||
-          attr.normalized !== reference.normalized ||
-          !attr.array || attr.array.constructor !== reference.array.constructor) {
-        throw new Error(
-          `Atributo ${name} inválido ou incompatível na parte ${i + 1}.`
-        )
+  const required = ['position', 'normal', 'skinIndex', 'skinWeight']
+  for (const name of required) {
+    for (let i = 0; i < geometries.length; i++) {
+      if (!geometries[i].getAttribute(name)) {
+        throw new Error(`Atributo obrigatório ${name} ausente na parte ${i + 1}.`)
       }
     }
   }
+
+  const references = Object.fromEntries(
+    names.map(name => [
+      name,
+      geometries.map(g => g.getAttribute(name)).find(Boolean)
+    ])
+  )
 
   const vertexCounts = positions.map(position => position.count)
   const totalVertices = vertexCounts.reduce((a, b) => a + b, 0)
   const merged = new T.BufferGeometry()
 
   for (const name of names) {
-    const first = geometries[0].getAttribute(name)
+    const first = references[name]
     const itemSize = first.itemSize
-    const output = new first.array.constructor(totalVertices * itemSize)
+    const ArrayType = first.array.constructor
+    const output = new ArrayType(totalVertices * itemSize)
     let outputOffset = 0
 
-    for (const geometry of geometries) {
-      const attr = geometry.getAttribute(name)
+    for (let part = 0; part < geometries.length; part++) {
+      const attr = geometries[part].getAttribute(name)
+      const count = vertexCounts[part]
+
+      if (!attr) {
+        if (name !== 'uv') {
+          throw new Error(
+            `Atributo ${name} ausente na parte ${part + 1}; somente UV pode faltar.`
+          )
+        }
+
+        // Typed arrays start at zero: default UV (0, 0) for this part.
+        outputOffset += count * itemSize
+        continue
+      }
+
+      if (attr.count !== count ||
+          attr.itemSize !== itemSize ||
+          attr.normalized !== first.normalized ||
+          !attr.array ||
+          attr.array.constructor !== ArrayType) {
+        throw new Error(
+          `Atributo ${name} incompatível na parte ${part + 1}.`
+        )
+      }
+
       const source = attr.array
       const stride = attr.isInterleavedBufferAttribute
         ? attr.data.stride
@@ -105,7 +117,6 @@ export function mergeSpideruniverseParts(geometries) {
     )
   }
 
-  // Mantém a topologia mesmo se alguma parte vier sem índice.
   const totalIndices = geometries.reduce(
     (sum, geometry, i) => sum + (geometry.index?.count ?? vertexCounts[i]),
     0
@@ -116,15 +127,21 @@ export function mergeSpideruniverseParts(geometries) {
 
   for (let i = 0; i < geometries.length; i++) {
     const geometry = geometries[i]
+
     if (geometry.index) {
       for (let j = 0; j < geometry.index.count; j++) {
-        indices[indexOffset++] = geometry.index.getX(j) + vertexOffset
+        const value = geometry.index.getX(j)
+        if (!Number.isInteger(value) || value < 0 || value >= vertexCounts[i]) {
+          throw new Error(`Índice inválido na parte ${i + 1}.`)
+        }
+        indices[indexOffset++] = value + vertexOffset
       }
     } else {
       for (let j = 0; j < vertexCounts[i]; j++) {
         indices[indexOffset++] = j + vertexOffset
       }
     }
+
     vertexOffset += vertexCounts[i]
   }
 
