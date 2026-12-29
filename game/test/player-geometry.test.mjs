@@ -6,7 +6,6 @@ import {fileURLToPath} from 'node:url'
 import {NodeIO} from '@gltf-transform/core'
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions'
 import {removeSpideruniverseWebWing} from '../scripts/player-model.mjs'
-import {liftSpideruniverseEyeGeometry} from '../src/player/atelier.js'
 import { mergeSpideruniverseParts, preserveSpideruniverseMaterials, spideruniverseBindMatrix } from '../src/player/atelier.js'
 
 function part(offset, interleaved = false, indexed = true) {
@@ -357,19 +356,29 @@ test('remove Object_16 do GLB original, preserva lentes e bytes da textura', asy
     packSource.indexOf('split(await encode(doc))'))
 })
 
-test('afasta bases e lentes brancas da cabeça sem alterar as outras malhas', () => {
-  const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0],3))
-  geometry.setAttribute('normal',new T.Float32BufferAttribute([0,0,1,0,1,0],3))
-  assert.equal(liftSpideruniverseEyeGeometry(geometry,'Object_0'),0.003)
-  assert.equal(liftSpideruniverseEyeGeometry(geometry,'Object_1'),0.006)
-  const actual = Array.from(geometry.getAttribute('position').array)
-  const expected = [0,0,0.009,1,0.009,0]
-  assert.equal(actual.length, expected.length)
-  actual.forEach((value, index) => {
-    assert.ok(Math.abs(value - expected[index]) < 0.000001,
-      'Coordenada '+index+' fora da tolerância: '+value)
-  })
-  assert.equal(liftSpideruniverseEyeGeometry(geometry,'Object_4'),0)
-  geometry.dispose()
+test('mantém as quatro malhas originais dos olhos no rosto do GLB', async () => {
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+  const file = fileURLToPath(new URL('../models/SpideruniversePlayer.glb', import.meta.url))
+  const doc = await io.read(file)
+  const nodes = doc.getRoot().listNodes()
+
+  const expected = [
+    ['Object_7','Object_0','HEAD.001'],
+    ['Object_9','Object_1','material_0'],
+    ['Object_11','Object_2','HEAD.001'],
+    ['Object_13','Object_3','material_0']
+  ]
+  for (const [nodeName,meshName,materialName] of expected) {
+    const node = nodes.find(item => item.getName() === nodeName)
+    assert.ok(node, 'Nó facial ausente: '+nodeName)
+    assert.equal(node.getMesh()?.getName(),meshName)
+    assert.ok(node.getSkin(), 'A peça facial precisa continuar esquelética: '+nodeName)
+    const primitive = node.getMesh().listPrimitives()[0]
+    assert.ok(primitive.getAttribute('POSITION')?.getCount() > 0)
+    assert.equal(primitive.getMaterial()?.getName(),materialName)
+  }
+
+  const atelier = readFileSync(new URL('../src/player/atelier.js',import.meta.url),'utf8')
+  assert.ok(atelier.includes("['Object_0','Object_1','Object_2','Object_3']"))
+  assert.ok(atelier.includes('if (isSpideruniverseFaceMesh(object))'))
 })

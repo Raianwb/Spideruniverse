@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { isSpideruniverseWebWing } from '../src/player/atelier.js'
+import { isSpideruniverseFaceMesh, isSpideruniverseWebWing } from '../src/player/atelier.js'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const player = read('../src/player/index.js')
@@ -106,4 +106,18 @@ test('preserva as duas malhas brancas das lentes do Miles', () => {
     assert.equal(isSpideruniverseWebWing(whiteLens), false,
       `${name} deve permanecer como lente branca`)
   }
+})
+
+
+test('mantém as quatro peças dos olhos independentes da malha do corpo', () => {
+  for (const name of ['Object_0','Object_1','Object_2','Object_3']) {
+    assert.equal(isSpideruniverseFaceMesh({name}), true, name+' deve continuar independente')
+  }
+  assert.equal(isSpideruniverseFaceMesh({name:'Object_4'}), false)
+  assert.equal(isSpideruniverseFaceMesh({name:'Object_5'}), false)
+  assert.match(atelier, /const faceMeshes = \[\]/)
+  assert.match(atelier, /if \(isSpideruniverseFaceMesh\(object\)\) \{\s*faceMeshes\.push\(object\)/)
+  assert.match(atelier, /const rigMeshes = \[\.\.\.meshes, \.\.\.faceMeshes\]/)
+  assert.match(atelier, /if \(meshes\.length === 1\) return source/)
+  assert.match(atelier, /face pieces remain separate siblings under asset\.scene/i)
 })
