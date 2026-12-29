@@ -4,6 +4,7 @@ import { icon, ring } from './ink.js'
 import { fill } from './stub.js'
 import { markup as menuCard, key, SETTINGS, spoken, offered } from './menu.js'
 import { keeper } from './keep.js'
+import { setHiddenIfPresent, focusIfPresent } from './dom.js'
 
 const touch = (role, label) => `
   <button data-hold="${role}" type="button" aria-label="${label}">
@@ -89,6 +90,7 @@ export function overlay(on, state, invoke, canPulse=false) {
   function paint() {
     const now = looks()
     for (const [entry,button] of switches) {
+      if (!button) continue
       const look = entry.show(now)
       if ('on' in look) button.setAttribute('aria-pressed',String(look.on))
       button.setAttribute('aria-label',spoken(entry,look))
@@ -170,7 +172,7 @@ export function overlay(on, state, invoke, canPulse=false) {
   // where the device can do it. They share one row, or two when there are
   // too many for one: the count sets the columns (controls.css).
   function arrange() {
-    leaders.hidden = !state.board
+    setHiddenIfPresent(leaders, !state.board)
     actions.dataset.n = [...actions.children].filter(b=>!b.hidden).length
     for (const [entry,button] of switches) button.hidden = !offered(entry,mode,device)
     const shown = switches.filter(([,button])=>!button.hidden).length
@@ -187,7 +189,11 @@ export function overlay(on, state, invoke, canPulse=false) {
     panel.hidden = name !== 'panel'
     atlasCard.hidden = name !== 'atlas'
     pauseCard.hidden = name !== 'menu'
-    if (name === 'menu' && menu.open) to.focus()
+    if (name === 'menu' && menu.open) {
+      const fallback = pauseCard.querySelector('header button:not([hidden])') ||
+        actions.querySelector('button:not([hidden])')
+      focusIfPresent(to, fallback)
+    }
   }
   on(document,'fullscreenchange',showFull)
   on(document,'webkitfullscreenchange',showFull)
@@ -248,7 +254,7 @@ export function overlay(on, state, invoke, canPulse=false) {
         place()
       }
     }
-    if (leaders.hidden === state.board) arrange()
+    if (leaders && leaders.hidden === state.board) arrange()
     if (state.paused) signup?.paint()
     const {sound} = state, score = lastMusic
     lastMusic = state.music
