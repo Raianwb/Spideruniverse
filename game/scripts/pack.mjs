@@ -101,7 +101,7 @@ async function people(){
     const doc=await io.read('out/scans/people/'+file)
     for(const animation of doc.getRoot().listAnimations())animation.dispose()
     const {descriptor,bytes}=split(await encode(doc))
-    if(descriptor.meshes.length!==1||descriptor.skins?.length!==1||descriptor.images.length!==1||
+    if(!descriptor.meshes?.length||descriptor.skins?.length!==1||!descriptor.images?.length||
       descriptor.animations?.length||
       !descriptor.extensionsRequired.includes('EXT_meshopt_compression'))throw Error('Unexpected person '+file)
     const index=Buffer.from(JSON.stringify({paintings:[],descriptor}))

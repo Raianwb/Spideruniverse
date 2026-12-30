@@ -42,7 +42,7 @@ jobs:
           npm ci
           mkdir -p out/scans/people
           cp models/SpideruniversePlayer.glb out/scans/SpideruniversePlayer.glb
-          for person in tam nia kai; do
+          for person in tam nia kai miles-spiderverse classic-spider spider-woman-atsv; do
             if [ -s "models/people/${person}.glb" ]; then
               cp "models/people/${person}.glb" "out/scans/people/${person}.glb"
             fi

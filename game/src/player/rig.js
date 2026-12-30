@@ -38,6 +38,15 @@ export function spideruniverseRigName(value) {
     .replace(/^.*mixamorig[:_.\s-]?/i, '')
     .replace(/(?:[_ .-]\d+)$/, '')
 
+  // Spider-Woman ATSV export uses f_index.01.L / thumb.01.L and toe.L naming.
+  const spiderVerseFinger = raw.match(/^(?:f_)?(thumb|index|middle|ring|pinky)\.0?([123])\.([LR])$/i)
+  if (spiderVerseFinger) {
+    const side = spiderVerseFinger[3].toLowerCase() === 'l' ? 'l' : 'r'
+    return `${spiderVerseFinger[1].toLowerCase()}_0${spiderVerseFinger[2]}_${side}`
+  }
+  const toe = raw.match(/^toe\.([LR])$/i)
+  if (toe) return `ball_${toe[1].toLowerCase()}`
+
   const key = raw.replace(/[^a-z0-9]/gi, '').toLowerCase()
 
   if (FIXED[key]) return FIXED[key]

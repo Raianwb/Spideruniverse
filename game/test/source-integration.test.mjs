@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { Buffer } from 'node:buffer'
+import { spideruniverseRigName } from '../src/player/rig.js'
+
+test('Spider-Woman ATSV finger and toe bones map to Spideruniverse sockets', () => {
+  assert.equal(spideruniverseRigName('f_index.01.L_5'), 'index_01_l')
+  assert.equal(spideruniverseRigName('thumb.02.R_30'), 'thumb_02_r')
+  assert.equal(spideruniverseRigName('f_middle.03.L_10'), 'middle_03_l')
+  assert.equal(spideruniverseRigName('toe.L_56'), 'ball_l')
+  assert.equal(spideruniverseRigName('toe.R_62'), 'ball_r')
+})
+
+test('wrist sockets are sampled only after the current player pose updates world matrices', async () => {
+  const source = await readFile(new URL('../src/player/index.js', import.meta.url), 'utf8')
+  const update = source.indexOf('root.updateMatrixWorld(true)', source.indexOf('function update('))
+  const wristRead = source.indexOf('bone.matrixWorld', source.indexOf('function update('))
+  assert.ok(update >= 0, 'world-matrix refresh must exist in player.update')
+  assert.ok(wristRead > update, 'world-matrix refresh must precede wrist outlet sampling')
+})
+
+test('character packer accepts multi-mesh and multi-image skinned models', async () => {
+  const source = await readFile(new URL('../scripts/pack.mjs', import.meta.url), 'utf8')
+  assert.match(source, /!descriptor\.meshes\?\.length/)
+  assert.match(source, /!descriptor\.images\?\.length/)
+  assert.match(source, /descriptor\.skins\?\.length!==1/)
+})
+
+
+test('imported character GLBs expose the required Spideruniverse rig', async () => {
+  const required = [
+    'hip','spine_01','spine_02','spine_03','neck','head',
+    'shoulder_l','upperarm_l','lowerarm_l','hand_l',
+    'shoulder_r','upperarm_r','lowerarm_r','hand_r',
+    'upperleg_l','lowerleg_l','foot_l','ball_l',
+    'upperleg_r','lowerleg_r','foot_r','ball_r',
+    ...['thumb','index','middle','ring','pinky'].flatMap(name =>
+      ['l','r'].flatMap(side => [1,2,3].map(n => `${name}_0${n}_${side}`)))
+  ]
+  for (const id of ['miles-spiderverse','classic-spider','spider-woman-atsv']) {
+    const bytes = await readFile(new URL(`../models/people/${id}.glb`, import.meta.url))
+    assert.equal(bytes.toString('ascii', 0, 4), 'glTF', `${id} must be a GLB`)
+    const jsonLength = bytes.readUInt32LE(12)
+    const descriptor = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength))
+    assert.equal(descriptor.skins?.length, 1, `${id} must have one shared skeleton`)
+    assert.ok(descriptor.meshes?.length >= 1, `${id} must have renderable meshes`)
+    assert.ok(descriptor.images?.length >= 1, `${id} must have embedded textures`)
+    assert.equal(descriptor.animations?.length ?? 0, 0, `${id} must not embed clips in a person pack`)
+    const mapped = new Set(descriptor.skins[0].joints.map(index =>
+      spideruniverseRigName(descriptor.nodes[index]?.name ?? '')
+    ))
+    const missing = required.filter(name => !mapped.has(name))
+    assert.deepEqual(missing, [], `${id} is missing canonical joints`)
+  }
+})
