@@ -239,6 +239,21 @@
   justify-content:flex-end;
   gap:6px;
 }
+/* Camera distance selector, docked beside the local map/course control. */
+.ink-controls .corner>.camera-preset {
+  display:flex;flex:none;align-items:center;justify-content:center;gap:4px;
+  height:36px;min-width:72px;padding:0 9px;
+  border:1px solid rgba(255,243,220,.28);border-radius:999px;
+  color:#fff3dc;background:rgba(22,19,40,.82);
+  box-shadow:0 2px 10px rgba(0,0,0,.24);
+  font:italic 800 13px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.02em;
+  transition:background .15s,transform .15s;
+}
+.ink-controls .corner>.camera-preset svg {width:15px;height:15px;flex:none;fill:currentColor}
+.ink-controls .corner>.camera-preset:active {transform:scale(.96)}
+.ink-controls .corner>.camera-preset:focus-visible {outline:2px solid var(--pop);outline-offset:2px}
+@media (hover:hover) {.ink-controls .corner>.camera-preset:hover {background:rgba(22,19,40,.96)}}
+.ink-controls.touch .corner>.camera-preset {height:34px;min-width:66px;padding:0 7px;font-size:12px}
 .ink-controls .corner>.pause {
   position:relative;
   flex:none;
@@ -277,6 +292,7 @@
 /* A touch screen: 34px pills, Pause in a 40x44 target for a thumb. */
 .ink-controls.touch .corner {--pill:34px;gap:2px}
 .ink-controls.touch .corner>.pause {width:40px}
+.ink-controls.touch .corner>.camera-preset {height:34px;min-width:64px;padding:0 6px;font-size:11px}
 .ink-controls.touch .corner>.pause svg:last-child {width:16px;height:16px}
 /* In a frame (the X card), the page's link to the full game (src/card.js)
    holds the top-right corner: the row stands left of it on a narrow card,

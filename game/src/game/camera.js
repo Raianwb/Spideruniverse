@@ -44,6 +44,7 @@ export function createLens(camera,motor,ctx={}){
   const maxPitch=2.24
   const chest=new Vector3(),end=new Vector3(),boom=new Vector3()
   let zoom,yaw,pitch,yawRest,pitchRest,roll,flight,quick,lead,arm,tilt,wait,travel,slide
+  let selectedZoom=null
   // Seconds left of a turn to face the race's mark, or none.
   let facing=0
   // The camera assist: the speed of its turn, the seconds since a hand last
@@ -66,12 +67,18 @@ export function createLens(camera,motor,ctx={}){
   let rush,plunge,curl,previousProbe,tip,following,override,reframe,stepHeight
   let sag,ease,grab,line,lineAge,heed,regard,slack,bend,duck,roof,roofed,span,below,aloft
   // `assist` is the player's choice to have the view follow by itself.
-  const lens={look,reset,update,yaw:0,pitch:0,focus:4.65,flight:0,speed:0,assist:false}
+  function setZoom(value){
+    const numeric=Number(value)
+    selectedZoom=clamp(Number.isFinite(numeric)?numeric:4.65,4.15,9.5)
+    zoom=selectedZoom
+  }
+  const lens={look,reset,update,setZoom,yaw:0,pitch:0,focus:4.65,flight:0,speed:0,assist:false}
 
   function reset(state={}){
     yaw=lens.yaw=state.yaw??0
     pitch=lens.pitch=state.pitch??.08
     zoom=arm=clamp(state.zoom??4.65,4.15,9.5)
+    if(selectedZoom!==null)zoom=selectedZoom
     height=1.356
     ground=stepHeight=motor.position.y
     roll=flight=quick=tilt=wait=travel=slide=shock=0

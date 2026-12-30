@@ -33,6 +33,7 @@ import {splitMode,wideMode} from './island/perf/runs.js'
 import {earlyMode} from './island/perf/early.js'
 import {controlsPanel} from './game/input/guide.js'
 import {graphicsPanel} from './game/input/graphics-panel.js'
+import {cameraButton,cameraPreset,readCameraPreset,writeCameraPreset} from './game/input/camera-presets.js'
 import {dancer} from './game/dances.js'
 import {courseButton,mapPanel} from './game/live.js'
 import {atlas} from './game/routes/atlas.js'
@@ -430,14 +431,25 @@ function realtime(ctx,game,wardrobe){
   }
   const course=courseButton({open:()=>page('map')})
   ui.menu.dock(course.node)
+  let cameraDistance=readCameraPreset()
+  game.lens.setZoom(cameraPreset(cameraDistance).zoom)
+  const cameraControl=cameraButton({current:()=>cameraDistance,select:id=>{
+    cameraDistance=writeCameraPreset(id)
+    game.lens.setZoom(cameraPreset(cameraDistance).zoom)
+    refresh=true
+  }})
+  ui.menu.dock(cameraControl.node)
   ui.menu.offer(mapPanel({courses:{host:{
     current:()=>courses?.current??null,main:()=>actions.mainCourse(),race:entry=>actions.pickCourse(entry),
     make:()=>actions.maker()}},look:()=>actions.look(),resume}),'map')
+  ui.menu.offer(character,'characters')
   // Controls: every control, for the device in use first.
   ui.menu.offer(controlsPanel({device:()=>ui.device,sense}),'controls')
   ui.menu.offer(graphicsPanel({
     mode:()=>quality.mode,
-    select:mode=>{gfx.select(mode);sync()}
+    select:mode=>{gfx.select(mode);sync()},
+    fps:()=>gfx.fps,
+    selectFps:fps=>{gfx.selectFps(fps);sync()}
   }),'graphics')
   if(!proof)remember()
   // Local course maker and locally saved courses; no remote course catalogue.
@@ -478,7 +490,7 @@ function realtime(ctx,game,wardrobe){
   // Only local course links are handled; room invites do not exist offline.
   addEventListener('hashchange',()=>{if(linkedMap())location.reload()})
 
-  let prev=performance.now(),lastStep=prev,pending=0,refresh=false,resize=false,moved=false,frameError=false
+  let prev=performance.now(),lastStep=prev,pending=0,refresh=false,resize=false,moved=false,frameError=false,frameWork=0
   // A streamed city is arriving while it has tiles or layers on their way in.
   const pace=gfx.pace(ctx.renderer,()=>{resize=true},()=>ctx.island?.pending>0)
 
@@ -516,14 +528,16 @@ function realtime(ctx,game,wardrobe){
     ui.sync({...state,sound:sound.on,music:sound.music,assist:assist.on,haptics:pulse.on,
       boundary:game.motor.action.boundary,quality:quality.mode,board:board.available})
     sound.update(game.listen())
-    pending=0;lastStep=prev=performance.now()
+    pending=0;lastStep=prev=performance.now();frameWork=0
+    gfx.resetFrameClock()
     refresh=true
   }
 
   addEventListener('resize',()=>{resize=true})
   document.addEventListener('visibilitychange',()=>{
     lastStep=prev=performance.now()
-    pending=0
+    pending=0;frameWork=0
+    gfx.resetFrameClock()
     pace.reset()
   })
   fit()
@@ -540,6 +554,7 @@ function realtime(ctx,game,wardrobe){
     course.name(courses?.title)
     // A queued callback may predate a reset or resume.
     now=Math.max(now,prev)
+    if(!gfx.shouldDraw(now,refresh||resize))return
     const elapsed=(now-prev)*.001
     prev=now
     if((state.paused||!elapsed)&&!refresh&&!resize)return
@@ -618,17 +633,20 @@ function realtime(ctx,game,wardrobe){
         sync()
       }
     }
-    if(!n&&!refresh&&!resize)return
+    const highRate=gfx.fpsTarget===null||gfx.fpsTarget>60
+    if(!n&&!refresh&&!resize&&!highRate)return
     if(resize)fit()
     refresh=false
     ui.sync({sound:sound.on,music:sound.music,boundary:game.motor.action.boundary})
     const drawing=perf.now()
     game.render(n*beat,ui.hide)
     frame.render=perf.now()-drawing
+    frameWork+=frame.step+frame.render
     if(n){
-      // The governor sees the wall time between drawn frames and how much
-      // of it the main thread used. A new scale applies from the next frame.
-      pace.frame(span,frame.step+frame.render,now)
+      // Include every redraw since the previous physics tick in the governor's
+      // CPU sample, including 90/120 Hz draws between fixed 60 Hz steps.
+      pace.frame(span,frameWork,now,gfx.fpsTarget!==30)
+      frameWork=0
       report?.played(span,performance.now()-called)
     }
     } catch (error) {

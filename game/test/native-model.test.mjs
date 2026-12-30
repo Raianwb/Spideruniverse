@@ -185,18 +185,21 @@ test('a câmera inicia mais perto e impede zoom que corte as pernas', () => {
   assert.match(cameraSource,/state\.zoom\?\?4\.65,4\.15,9\.5/)
   assert.match(cameraSource,/zoom=clamp\(zoom\+change,4\.15,9\.5\)/)
   assert.match(cameraSource,/const want=max\(4\.15,max\(/)
+  assert.match(cameraSource,/setZoom\(value\)/)
+  assert.match(cameraSource,/selectedZoom=clamp\(Number\.isFinite\(numeric\)\?numeric:4\.65,4\.15,9\.5\)/)
   assert.match(cameraSource,/\.56\*wide\+close\*1\.31\)\*flight/)
 })
 
-test('o menu offline remove Account e oferece a página Graphics', () => {
+test('o menu offline oferece Characters e Graphics sem Account online', () => {
   const menuSource=read('../src/game/input/menu.js')
   const mainSource=read('../src/main.js')
   const graphicsSource=read('../src/game/input/graphics-panel.js')
   assert.doesNotMatch(menuSource,/tile\('entry','Account'/)
+  assert.match(menuSource,/tile\('characters','Characters','people'\)/)
   assert.match(menuSource,/tile\('graphics','Graphics','gauge'\)/)
   assert.match(menuSource,/name:'Day\/Night'/)
+  assert.match(mainSource,/ui\.menu\.offer\(character,'characters'\)/)
   assert.match(mainSource,/ui\.menu\.offer\(graphicsPanel\(/)
-  assert.doesNotMatch(mainSource,/ui\.menu\.offer\(character\)/)
   for(const mode of ["id:'auto'","id:'high'","id:'low'"])assert.ok(graphicsSource.includes(mode))
   assert.match(graphicsSource,/data-quality="\$\{item\.id\}"/)
 })

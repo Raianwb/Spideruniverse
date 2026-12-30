@@ -2,6 +2,7 @@ import {createQuality,createGovernor,resolution,modes,levels} from './quality.js
 import {keep,kept,store,startFrom} from './start.js'
 import {createHud} from './hud.js'
 import {lightTier} from './budget.js'
+import {createFrameGate,normalizeFrameRate,frameRateTarget} from './game/frame-rate.js'
 
 // The page's side of live quality: the saved Graphics choice, the reload
 // after a lost context, and the governor and HUD for the frame loop.
@@ -9,7 +10,7 @@ import {lightTier} from './budget.js'
 // word) or one that lost its graphics context is not followed by a lighter
 // one: every load opens at its device's own settings, so those must be ones
 // it can hold.
-const modeKey='spideruniverse-quality',lostKey='spideruniverse-lost'
+const modeKey='spideruniverse-quality',fpsKey='spideruniverse-fps',lostKey='spideruniverse-lost'
 
 // A page that lost its graphics context reloads by itself once the browser
 // gives the context back, as long as this tab has lost no more than this many
@@ -55,6 +56,8 @@ export function graphics(params,proof,{city=''}={}){
   const coarse=matchMedia('(pointer:coarse)').matches
   // ?quality=auto|high|low overrides the saved pause-menu choice for one visit.
   let mode=[params.get('quality'),proof?null:stored(local,modeKey)].find(m=>modes.includes(m))??'auto'
+  const savedFps=proof?null:stored(local,fpsKey)
+  const frameGate=createFrameGate(normalizeFrameRate(params.get('fps')??savedFps??'auto'))
   // What this tab's earlier pages lost, to count and to say: it changes
   // nothing this page draws.
   const noted=proof?null:stored(session,lostKey),before=losses(noted,now)
@@ -96,10 +99,20 @@ export function graphics(params,proof,{city=''}={}){
     stored(local,modeKey,next==='auto'?null:next)
     return changed
   }
+  function selectFps(next) {
+    const changed=frameGate.setMode(next)
+    stored(local,fpsKey,frameGate.mode==='auto'?null:frameGate.mode)
+    return changed
+  }
 
   return {
     quality,low,coarse,
     select:selectMode,
+    get fps(){return frameGate.mode},
+    get fpsTarget(){return frameRateTarget(frameGate.mode)},
+    selectFps,
+    shouldDraw(now,force=false){return frameGate.ready(now,force)},
+    resetFrameClock(){frameGate.reset()},
     // Whether the card gets the city a piece at a time while the page loads
     // (render/portions.js):
     // on the light tier of a phone or tablet, and in the light capture build.
@@ -225,8 +238,8 @@ export function graphics(params,proof,{city=''}={}){
         reset:governor.reset,
         // Once per drawn frame: seconds since the last one, main-thread
         // milliseconds spent on it, and the frame's timestamp.
-        frame(seconds,cpu,now){
-          if(governor.frame(seconds,cpu))resized()
+        frame(seconds,cpu,now,adapt=true){
+          if(adapt&&governor.frame(seconds,cpu))resized()
           watch(seconds)
           hud?.frame(seconds,now)
         }

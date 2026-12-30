@@ -1,7 +1,6 @@
-// The pause menu's main page: the heading and Resume; four tiles, each the
-// way to a page of the menu or a thing to do, in this order: Account (the
-// panel the game offers, overlay.js), Multiplayer, the Leaderboard, Map
-// (the courses and the big map), Controls and Restart; a row under them,
+// The pause menu's main page: the heading and Resume; local pages for
+// Characters, Map, Controls and Graphics, plus Restart; no online Account,
+// multiplayer, room presence or remote leaderboard is offered offline.
 // shown only with a course from a link on or a test run of the builder;
 // and the settings as a row of round switches. Then the stub, Get Updates
 // and the five links (ink.js, stub.js), under the page on an upright
@@ -83,6 +82,7 @@ export function markup({signup=false, state={}, device={}, mode='keys'}={}) {
           ${button('resume','Resume','play','Esc')}
         </header>
         <div class="actions" role="group" aria-label="Menu">
+          ${tile('characters','Characters','people')}
           ${tile('map','Map','map')}
           ${tile('controls','Controls','keys')}
           ${tile('graphics','Graphics','gauge')}
