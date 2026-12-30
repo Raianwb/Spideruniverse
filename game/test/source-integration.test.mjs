@@ -54,3 +54,15 @@ test('imported character GLBs expose the required Spideruniverse rig', async () 
     assert.deepEqual(missing, [], `${id} is missing canonical joints`)
   }
 })
+
+
+test('character packer includes hyphenated Spider-Verse model ids', async () => {
+  const source = await readFile(new URL('../scripts/pack.mjs', import.meta.url), 'utf8')
+  const start = source.indexOf('filter(f=>/')
+  const end = source.indexOf('/.test(f)', start + 11)
+  assert.ok(start >= 0 && end > start, 'GLB filename filter must exist')
+  const pattern = new RegExp(source.slice(start + 11, end))
+  for (const id of ['miles-spiderverse', 'classic-spider', 'spider-woman-atsv']) {
+    assert.ok(pattern.test(id + '.glb'), id + ' must be packed')
+  }
+})

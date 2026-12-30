@@ -94,7 +94,7 @@ async function pack(){
 // A person: their mesh, skin weights and small color map on the player's
 // skeleton. No paintings and no walk: those stay in the scene pack.
 async function people(){
-  const names=(await readdir('out/scans/people').catch(()=>[])).filter(f=>/^[a-z]+\.glb$/.test(f)).sort()
+  const names=(await readdir('out/scans/people').catch(()=>[])).filter(f=>/^[a-z]+(?:-[a-z]+)*\.glb$/.test(f)).sort()
   await rm('out/people',{recursive:true,force:true})
   await mkdir('out/people',{recursive:true})
   for(const file of names){
