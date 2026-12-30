@@ -66,12 +66,12 @@ export function createLens(camera,motor,ctx={}){
   let rush,plunge,curl,previousProbe,tip,following,override,reframe,stepHeight
   let sag,ease,grab,line,lineAge,heed,regard,slack,bend,duck,roof,roofed,span,below,aloft
   // `assist` is the player's choice to have the view follow by itself.
-  const lens={look,reset,update,yaw:0,pitch:0,focus:5.24,flight:0,speed:0,assist:false}
+  const lens={look,reset,update,yaw:0,pitch:0,focus:4.65,flight:0,speed:0,assist:false}
 
   function reset(state={}){
     yaw=lens.yaw=state.yaw??0
     pitch=lens.pitch=state.pitch??.08
-    zoom=arm=state.zoom??5.24
+    zoom=arm=clamp(state.zoom??4.65,4.15,9.5)
     height=1.356
     ground=stepHeight=motor.position.y
     roll=flight=quick=tilt=wait=travel=slide=shock=0
@@ -130,7 +130,7 @@ export function createLens(camera,motor,ctx={}){
       heldPitch+=clamp(from+pointer.dy,lowest,highest)-from
     }
     if(span)spread=span
-    zoom=clamp(zoom+change,1.11,9.5)
+    zoom=clamp(zoom+change,4.15,9.5)
     // The grapple immediately sees the player's aim.
     lens.yaw=yaw
     lens.pitch=pitch
@@ -454,11 +454,11 @@ export function createLens(camera,motor,ctx={}){
     // On a tall, narrow screen the figure is already small across. Speed
     // opens the lens there but does not also carry the eye away.
     const wide=1-portrait
-    const follow=zoom+(.98*wide+close*1.31)*flight+.28*quick*wide+.19*portrait+.4*sprint
+    const follow=zoom+(.56*wide+close*1.31)*flight+.28*quick*wide+.19*portrait+.4*sprint
       -.5*calm+.4*sag*wide
     const drawIn=rush*plunge
     const plungeArm=0.58*drawIn*smoothstep(zoom,2.7,4.38)
-    const want=max(zoom-.52*drawIn,follow-min(follow-3.47+1.34*drawIn,1.61+1.26*drawIn)*(.62*rush+.38*plunge))-plungeArm
+    const want=max(4.15,max(zoom-.52*drawIn,follow-min(follow-3.47+1.34*drawIn,1.61+1.26*drawIn)*(.62*rush+.38*plunge))-plungeArm)
     const orbitUp=smoothstep(sight,.34,1.1)
     const seat=swim?water+.15-p.y:.948+.408*(1-orbitUp)+.18*close-.29*flight
     if(a.mode==='land'&&a.age<.018)shock=min(.17,a.impact*.006)

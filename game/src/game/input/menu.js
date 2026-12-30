@@ -36,9 +36,8 @@ const title = word => word[0].toUpperCase()+word.slice(1)
 // false leaves it out where the device cannot do it.
 export const SETTINGS = [
   {do:'toggleSound', name:'Sound', show:onOff('sound','sound','muted')},
-  {do:'toggleNight', name:'Sky', choice:true,
-    show:s=>({on:!!s.night, value:s.night?'Dusk':'Sunset', icon:s.night?'moon':'sun'})},
-  {do:'quality', name:'Graphics', choice:true, show:s=>({value:title(s.quality||'auto'), icon:'gauge'})},
+  {do:'toggleNight', name:'Day/Night', choice:true,
+    show:s=>({on:!!s.night, value:s.night?'Night':'Day', icon:s.night?'moon':'sun'})},
   // The camera assist: on, the view turns by itself to follow the player.
   {do:'toggleAssist', name:'Auto cam', label:'Auto camera, follows you', show:onOff('assist','auto','manual')},
   // One switch for the phone's pulse and the gamepad's rumble: shown where
@@ -84,9 +83,9 @@ export function markup({signup=false, state={}, device={}, mode='keys'}={}) {
           ${button('resume','Resume','play','Esc')}
         </header>
         <div class="actions" role="group" aria-label="Menu">
-          ${tile('entry','Account','swatch')}
           ${tile('map','Map','map')}
           ${tile('controls','Controls','keys')}
+          ${tile('graphics','Graphics','gauge')}
           ${button('reset','Restart','reset','R')}
         </div>
         <div class="actions make">

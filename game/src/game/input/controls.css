@@ -402,10 +402,10 @@ body:has(.ink-controls dialog[open])::after {
    and its key, where it has one, in its corner. Account's mark is the
    portrait of the person playing. The row under them, Back to builder,
    Leave course and Your course, shows only with a course on. */
-.ink-controls .actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.ink-controls .actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}
 .ink-controls .actions button {
-  min-width:0;
-  height:62px;
+   min-width:0;
+   height:68px;
   padding:6px 6px 5px;
   flex-direction:column;
   gap:4px;
@@ -421,8 +421,7 @@ body:has(.ink-controls dialog[open])::after {
 .ink-controls .actions span {max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.05}
 .ink-controls .actions kbd {position:absolute;top:4px;right:4px;font-size:10px;padding:1px 3px;min-width:0}
 .ink-controls .actions .swatch {width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);background:var(--sun)}
-/* Five, with no board to show: the last two share the second row. */
-.ink-controls .actions[data-n="5"] button:last-child {grid-column:span 2}
+/* Four principal actions: two balanced rows on phone and tablet. */
 .ink-controls .actions.make {grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:8px}
 .ink-controls .actions.make button {height:42px;flex-direction:row;gap:8px}
 .ink-controls .actions.make:not(:has(>:not([hidden]))) {display:none}

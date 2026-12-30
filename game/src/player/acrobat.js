@@ -2,6 +2,7 @@ import {coast} from './coast.js'
 import {freeFlight} from './performance.js'
 import {swimming} from './swim.js'
 import {descent} from './descent.js'
+import {flightStyle} from './flight-style.js'
 import {hang,hangShapes} from './hang.js'
 import {flips,room as roomFor} from './tricks.js'
 import * as T from 'three'
@@ -509,6 +510,7 @@ export function acrobat({rig,root,uniforms}) {
     ;({aimX,aimY,furrow,drag,jolt}=line)
   }
   const descentPose=descent({spine,pelvis,leg,arm,pitch,yaw,roll})
+  const airStyle=flightStyle()
   // Between two lines: one clear shape at the top of each arc, and now and
   // then a full turn about the spine on the way up to it.
   const top=hang({spine,pelvis,leg,arm,pitch,yaw,roll})
@@ -671,14 +673,60 @@ export function acrobat({rig,root,uniforms}) {
     furrow=-.47
   }
 
-  function floatPose(t,v,action,beat) {
+  function floatPose(t,v,action,beat,dt) {
     // Keep the turn whole across the inversion. Start blending only
     // once the shoulders and the target are on the same side again.
     const turn=somersault ? 1-smooth(.86,1.42,beat.age/somersault) : 0
     if(turn===1) return overShoulder(beat)
     const expression=free(beat,v,bank,brake,action,t)
     ;({aimX,aimY,furrow,drag,jolt}=expression)
+    const profile=airStyle.step(v,action,bank,dt,brake>.55)
     const dive=smooth(.04,.89,diving)*(1-brake)
+    const profileWeight=Math.max(profile.arms,profile.legs)
+    if(profileWeight>.025) overlay(profileWeight*(1-.72*dive),(b,w)=>{
+      const [pitchAngle,bankAngle,heading,extension]=profile.body
+      const h=profile.side
+      const frame=roll(bankAngle/D).multiply(pitch(pitchAngle/D))
+      const hip=frame.clone().multiply(yaw(heading/D))
+      const chest=frame.clone().multiply(pitch(extension*13)).multiply(yaw(heading/D*.62))
+      const head=frame.clone().multiply(pitch(pitchAngle/D*.32)).multiply(yaw(heading/D*.3))
+      pelvis.set(h*.012*profile.legs,.93,-.103+extension*.034)
+      spine(hip,chest,head)
+      const armAngles=(upper,fore,side)=>{
+        const ux=upper[0],uy=upper[1],uz=upper[2]
+        const fx=fore[0],fy=fore[1],fz=fore[2]
+        const dot=clamp((ux*fx+uy*fy+uz*fz)/
+          (Math.hypot(ux,uy,uz)*Math.hypot(fx,fy,fz)||1),-1,1)
+        const lift=Math.atan2(uy,Math.hypot(ux,uz))/D
+        const open=Math.atan2(Math.abs(ux),Math.max(.12,Math.abs(uz)))/D
+        const cross=Math.atan2(ux,Math.max(.12,Math.abs(uz)))/D
+        const bend=clamp(Math.acos(dot)/D*.72,8,118)
+        const twist=clamp(Math.atan2(fx,Math.max(.12,Math.abs(fz)))/D,-48,48)
+        const wrist=clamp(Math.atan2(fy,Math.max(.12,Math.abs(fz)))/D,-42,42)
+        return [lift,open,side*cross*.24,bend,.08,twist,wrist]
+      }
+      const legAngles=(thigh,shin)=>{
+        const dot=clamp((thigh[0]*shin[0]+thigh[1]*shin[1]+thigh[2]*shin[2])/
+          (Math.hypot(...thigh)*Math.hypot(...shin)||1),-1,1)
+        return [
+          clamp(Math.atan2(-thigh[1],Math.max(.1,Math.abs(thigh[2])))/D,-25,75),
+          clamp(Math.atan2(Math.abs(thigh[0]),Math.max(.1,Math.abs(thigh[2])))/D,-10,32),
+          clamp(Math.atan2(thigh[0],Math.max(.1,Math.abs(thigh[2])))/D,-24,24),
+          clamp(Math.acos(dot)/D*.68,8,118),
+          clamp(Math.atan2(shin[1],Math.max(.1,Math.abs(shin[2])))/D,-35,65),
+          clamp(Math.atan2(shin[0],Math.max(.1,Math.abs(shin[2])))/D,-22,22)
+        ]
+      }
+      arm(h,...armAngles(profile.upper[0],profile.fore[0],h))
+      arm(-h,...armAngles(profile.upper[1],profile.fore[1],-h))
+      leg(h,frame,...legAngles(profile.thigh[0],profile.shin[0]))
+      leg(-h,frame,...legAngles(profile.thigh[1],profile.shin[1]))
+      aimX=.14*bank+.06*h*profile.arms
+      aimY=-.08+.1*extension
+      furrow=-.16*profile.legs
+      drag=.18*h*bank
+      jolt=.2+profileWeight*.22
+    },beat,v)
     if(beat.origin==='release' && beat.age<.46) {
       const wind=(1-smooth(.15,.46,beat.age))*(1-brake)*(1-dive)
       overlay(wind,release,beat,v)
@@ -1484,7 +1532,7 @@ export function acrobat({rig,root,uniforms}) {
       falling=reset || elapsed===0 ? v.y : falling+clamp(v.y-falling,-limit,limit)
       if(righting) falling=mix(falling,v.y,brake)
       v.y=falling
-      floatPose(t,v,action,beat)
+      floatPose(t,v,action,beat,dt)
       if(move==='launch') overlay(1-smooth(.3,.58,beat.age),spring,beat,v)
       else if(mode==='jump' && kickSide) overlay(1-smooth(.2,.42,beat.age),kick,beat,v)
       else if(mode==='jump' && rig.rebound>0) {

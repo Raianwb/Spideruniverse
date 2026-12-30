@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cuttingTable } from './atelier.js'
+import { cuttingTable, isSpideruniverseFaceMesh } from './atelier.js'
 import { movement } from './movement.js'
 import { spool } from './tailor.js'
 import { hairSpring } from './hair.js'
@@ -43,7 +43,7 @@ function assemble(asset, uniforms, look, sewn = null) {
     if (look.accent) accent(actor, look.accent)
     actor.customDepthMaterial = depth(uniforms)
   }
-  actor.castShadow = !nativeModel
+  actor.castShadow = true
 
   // Track each outlet with the same two weights as the tailored cuff.
   const exits = [1,-1].map(side => {
@@ -92,8 +92,19 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     flow:u(new T.Vector3()), curlLag:u(new T.Vector3()), damp:u(new T.Vector2(-1e4,0))
   }
   const {actor,bones,bind,exits,nativeModel} = assemble(asset,uniforms,look,sewn)
-  // Its own shadow from fewer triangles, once play has begun (shade.js).
-  if (!nativeModel) figureShadows.add(actor)
+  // Procedural Rook uses a simplified shadow; native Miles uses the solar actor pass.
+  if (nativeModel) {
+    // The solar_actor pass traverses player.root and includes meshes with
+    // castShadow=true. Keep the original body and four eye meshes at full
+    // geometry resolution; do not send them through the simplified atlas.
+    asset.scene.traverse(object => {
+      if (!object.isSkinnedMesh || object === actor) return
+      if (!isSpideruniverseFaceMesh(object)) return
+      object.castShadow = true
+    })
+  } else {
+    figureShadows.add(actor)
+  }
   const feet = [new T.Vector3(), new T.Vector3()]
   const eyes = new T.Vector3()
   const table = {bones,bind}

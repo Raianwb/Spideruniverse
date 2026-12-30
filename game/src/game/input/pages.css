@@ -133,3 +133,39 @@
   .ink-controls .guide .camera {margin-top:8px;padding-top:6px}
   .ink-controls .guide .camera .row {min-height:40px}
 }
+
+
+/* ---- Graphics: explicit Auto/High/Low choices on the same paper menu ---- */
+.ink-controls .graphics-page {margin-top:10px}
+.ink-controls .graphics-page .lead {margin:4px 0 12px;color:#54304c;font-size:15px}
+.ink-controls .graphics-modes {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.ink-controls .graphics-mode {
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr) 22px;
+  align-items:center;
+  gap:10px;
+  min-height:66px;
+  padding:8px 10px;
+  text-align:left;
+  color:var(--ink);
+  background:#fff8e6;
+  border:2px solid var(--ink);
+}
+.ink-controls .graphics-mode .glyph {display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#ffc98b}
+.ink-controls .graphics-mode .glyph svg {width:21px;height:21px}
+.ink-controls .graphics-mode .copy {display:flex;flex-direction:column;gap:3px;min-width:0}
+.ink-controls .graphics-mode strong {font:italic 800 18px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
+.ink-controls .graphics-mode small {font-size:12px;line-height:1.25;color:#73444b}
+.ink-controls .graphics-mode .state {font-size:20px;font-weight:800;text-align:center}
+.ink-controls .graphics-mode[aria-pressed="true"] {color:var(--sheet);background:var(--ink);box-shadow:inset 4px 0 var(--pop)}
+.ink-controls .graphics-mode[aria-pressed="true"] .glyph {color:var(--ink);background:var(--sun)}
+.ink-controls .graphics-mode[aria-pressed="true"] small {color:#f7d8b8}
+.ink-controls .graphics-page .note {margin:12px 0 0;color:#54304c;font-size:13px;line-height:1.35}
+.ink-controls .graphics-mode:focus-visible {outline:2px solid var(--pop);outline-offset:2px}
+@media (max-height:575px) {
+  .ink-controls .graphics-page {margin-top:6px}
+  .ink-controls .graphics-page .lead {margin:2px 0 7px}
+  .ink-controls .graphics-mode {min-height:54px;padding:5px 8px}
+  .ink-controls .graphics-mode .glyph {width:32px;height:32px}
+  .ink-controls .graphics-page .note {margin-top:7px}
+}

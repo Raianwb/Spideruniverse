@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { isSpideruniverseFaceMesh, isSpideruniverseWebWing, setSpideruniverseFaceDoubleSided, spideruniverseFaceNodeName } from '../src/player/atelier.js'
+import { webReach } from '../src/game/motion/hooks.js'
+import { chooseFlightPath, flightStyle } from '../src/player/flight-style.js'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const player = read('../src/player/index.js')
@@ -65,11 +67,14 @@ test('o movimento dos pedestres usa swing e não uma variável global inexistent
   assert.doesNotMatch(sidewalkPose, /\bspideruniverse\b/)
 })
 
-test('o Miles nativo não usa a sombra simplificada que pode gerar uma silhueta externa', () => {
-  assert.match(player, /actor\.castShadow = !nativeModel/)
-  assert.match(player, /if \(!nativeModel\) figureShadows\.add\(actor\)/)
+test('o Miles nativo usa geometria original no passe solar de sombras', () => {
+  assert.ok(player.includes('actor.castShadow = true'))
+  assert.ok(player.includes('asset.scene.traverse(object =>'))
+  assert.ok(player.includes('isSpideruniverseFaceMesh(object)'))
+  assert.ok(player.includes('object.castShadow = true'))
+  assert.ok(player.includes('figureShadows.add(actor)'))
+  assert.ok(!player.includes('figureShadows.add(object)'))
 })
-
 
 test('identifica a membrana pelo nome efetivo da malha e pelo nó pai', () => {
   assert.match(atelier, /meshName === 'Object_5'/)
@@ -148,4 +153,66 @@ test('as peças faciais usam renderização DoubleSide como no Sketchfab', () =>
   assert.equal(back.side,T.DoubleSide)
   assert.equal(front.needsUpdate,true)
   assert.equal(back.needsUpdate,true)
+})
+
+
+test('a teia usa alcance próximo e limitado em alta velocidade', () => {
+  assert.equal(webReach(0),60)
+  assert.equal(webReach(50),72)
+  assert.ok(webReach(50) < 94 + 50*.36)
+})
+
+test('os perfis de voo portados do arquivo Godot selecionam trajetórias', () => {
+  assert.equal(chooseFlightPath({x:10,y:0,z:4},{},0),'float')
+  assert.equal(chooseFlightPath({x:60,y:0,z:0},{},0),'race')
+  assert.equal(chooseFlightPath({x:80,y:-18,z:0},{},0),'sink')
+  assert.equal(chooseFlightPath({x:80,y:-36,z:0},{pitch_pose:-.4},0),'plunge')
+  assert.equal(chooseFlightPath({x:24,y:0,z:0},{clearance:2},0),'skim')
+  const animator=flightStyle()
+  const pose=animator.step({x:60,y:0,z:0},{},0,.30,false)
+  assert.equal(pose.name,'race')
+  assert.equal(pose.upper.length,2)
+  assert.equal(pose.fore.length,2)
+  assert.equal(pose.thigh.length,2)
+  assert.equal(pose.shin.length,2)
+  assert.ok(pose.arms>0)
+  assert.ok(pose.legs>0)
+})
+
+test('a câmera inicia mais perto e impede zoom que corte as pernas', () => {
+  const cameraSource=read('../src/game/camera.js')
+  assert.match(cameraSource,/focus:4\.65/)
+  assert.match(cameraSource,/state\.zoom\?\?4\.65,4\.15,9\.5/)
+  assert.match(cameraSource,/zoom=clamp\(zoom\+change,4\.15,9\.5\)/)
+  assert.match(cameraSource,/const want=max\(4\.15,max\(/)
+  assert.match(cameraSource,/\.56\*wide\+close\*1\.31\)\*flight/)
+})
+
+test('o menu offline remove Account e oferece a página Graphics', () => {
+  const menuSource=read('../src/game/input/menu.js')
+  const mainSource=read('../src/main.js')
+  const graphicsSource=read('../src/game/input/graphics-panel.js')
+  assert.doesNotMatch(menuSource,/tile\('entry','Account'/)
+  assert.match(menuSource,/tile\('graphics','Graphics','gauge'\)/)
+  assert.match(menuSource,/name:'Day\/Night'/)
+  assert.match(mainSource,/ui\.menu\.offer\(graphicsPanel\(/)
+  assert.doesNotMatch(mainSource,/ui\.menu\.offer\(character\)/)
+  for(const mode of ["id:'auto'","id:'high'","id:'low'"])assert.ok(graphicsSource.includes(mode))
+  assert.match(graphicsSource,/data-quality="\$\{item\.id\}"/)
+})
+
+test('a escolha de gráficos é guardada no modo local', () => {
+  const source=read('../src/graphics.js')
+  assert.match(source,/select:selectMode/)
+  assert.match(source,/stored\(local,modeKey,next==='auto'\?null:next\)/)
+})
+
+test('o corpo e as quatro peças faciais usam o passe solar original', () => {
+  assert.ok(player.includes('actor.castShadow = true'))
+  assert.ok(player.includes('asset.scene.traverse(object =>'))
+  assert.ok(player.includes('if (!object.isSkinnedMesh || object === actor) return'))
+  assert.ok(player.includes('isSpideruniverseFaceMesh(object)'))
+  assert.ok(player.includes('object.castShadow = true'))
+  assert.ok(player.includes('figureShadows.add(actor)'))
+  assert.ok(!player.includes('figureShadows.add(object)'))
 })

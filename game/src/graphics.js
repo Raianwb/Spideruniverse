@@ -90,8 +90,16 @@ export function graphics(params,proof,{city=''}={}){
     return Math.max(lowest*.8,1-(1-lowest)*levels[quality.range[1]].floor)
   }
 
+  function selectMode(next) {
+    if(!modes.includes(next)) return false
+    const changed=quality.setMode(next)
+    stored(local,modeKey,next==='auto'?null:next)
+    return changed
+  }
+
   return {
     quality,low,coarse,
+    select:selectMode,
     // Whether the card gets the city a piece at a time while the page loads
     // (render/portions.js):
     // on the light tier of a phone or tablet, and in the light capture build.
@@ -117,8 +125,7 @@ export function graphics(params,proof,{city=''}={}){
     // The pause menu's Graphics button: Auto, High, Low, and round again.
     cycle(){
       const next=modes[(modes.indexOf(quality.mode)+1)%modes.length]
-      quality.setMode(next)
-      stored(local,modeKey,next==='auto'?null:next)
+      selectMode(next)
     },
     // Note a lost context, in play or while loading, and what it ended.
     // Returns whether the page may reload by itself. Where nothing can

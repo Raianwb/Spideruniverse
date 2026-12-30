@@ -32,6 +32,7 @@ import {budget} from './budget.js'
 import {splitMode,wideMode} from './island/perf/runs.js'
 import {earlyMode} from './island/perf/early.js'
 import {controlsPanel} from './game/input/guide.js'
+import {graphicsPanel} from './game/input/graphics-panel.js'
 import {dancer} from './game/dances.js'
 import {courseButton,mapPanel} from './game/live.js'
 import {atlas} from './game/routes/atlas.js'
@@ -345,7 +346,6 @@ function realtime(ctx,game,wardrobe){
       refresh=true
     }
   }})
-  ui.menu.offer(character)
   const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device,
     outfits:()=>ui.menu.openPanel('race')})
   ui.menu.raceKeys=panel.navigate
@@ -415,7 +415,7 @@ function realtime(ctx,game,wardrobe){
       return
     }
     heard()
-    game.reset({position:spot,heading:Math.PI+w.yaw,view:{yaw:w.yaw,pitch:.32,zoom:6.1},start:game.t})
+    game.reset({position:spot,heading:Math.PI+w.yaw,view:{yaw:w.yaw,pitch:.32,zoom:4.85},start:game.t})
     race.roam()
     sync()
   }
@@ -435,6 +435,10 @@ function realtime(ctx,game,wardrobe){
     make:()=>actions.maker()}},look:()=>actions.look(),resume}),'map')
   // Controls: every control, for the device in use first.
   ui.menu.offer(controlsPanel({device:()=>ui.device,sense}),'controls')
+  ui.menu.offer(graphicsPanel({
+    mode:()=>quality.mode,
+    select:mode=>{gfx.select(mode);sync()}
+  }),'graphics')
   if(!proof)remember()
   // Local course maker and locally saved courses; no remote course catalogue.
   const making=()=>coming??=import('./game/courses/index.js').then(m=>courses??=m.courses({ctx,game,resume,

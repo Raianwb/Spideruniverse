@@ -3,6 +3,12 @@ import { Vector3 } from 'three'
 const sq = n => n*n
 const limit = (n, radius) => Math.max(-radius, Math.min(radius,n))
 
+// The archive's traversal profiles keep most catches within a nearer arc.
+// Keep high-speed casts capped at 72 m instead of the old 112 m.
+export function webReach(speed) {
+  return 60 + Math.min(50,Math.max(0,Number(speed)||0)) * .24
+}
+
 // Search the real, exposed faces of nearby solids. Project two ideal grips
 // (one per hand) onto each face so even long walls have continuous aim.
 export function hooks(geo) {
@@ -28,7 +34,7 @@ export function hooks(geo) {
     const run = 19+.5*speed-5*pitch+(power ? 3 : 0)
     const width = 6+.04*speed-2*pitch
     const lift = 31+.2*speed+18*pitch+(power ? 5 : 0)
-    const reach = 94+speed*.36
+    const reach = webReach(speed)
     // A shallow line pulls the player into the wall during a fall.
     // Wait for headroom to swing under the attachment.
     const floor = Math.max(-15,y+5)
