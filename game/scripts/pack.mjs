@@ -10,6 +10,7 @@ import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
 import sharp from 'sharp'
 import {spideruniverseRigName} from '../src/player/rig.js'
 import {removeSpideruniverseWebWing} from './player-model.mjs'
+import {validatePersonDescriptor} from './person-validation.mjs'
 
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready])
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS)
@@ -29,7 +30,7 @@ function split(bytes){
   const descriptor=JSON.parse(bytes.subarray(20,end))
   if(bytes.toString('ascii',end+4,end+7)!=='BIN'||
     bytes.readUInt32LE(end)+end+8!==bytes.length||
-    [...descriptor.buffers,...descriptor.images].some(x=>x.uri))throw Error('Invalid scene block')
+    [...(descriptor.buffers??[]),...(descriptor.images??[])].some(x=>x.uri))throw Error('Invalid scene block')
   return {descriptor,bytes:bytes.subarray(end+8)}
 }
 
@@ -101,9 +102,8 @@ async function people(){
     const doc=await io.read('out/scans/people/'+file)
     for(const animation of doc.getRoot().listAnimations())animation.dispose()
     const {descriptor,bytes}=split(await encode(doc))
-    if(!descriptor.meshes?.length||descriptor.skins?.length!==1||!descriptor.images?.length||
-      descriptor.animations?.length||
-      !descriptor.extensionsRequired.includes('EXT_meshopt_compression'))throw Error('Unexpected person '+file)
+    const validation=validatePersonDescriptor(descriptor)
+    if(!validation.valid)throw Error('Unexpected person '+file+': '+validation.errors.join(', '))
     const index=Buffer.from(JSON.stringify({paintings:[],descriptor}))
     const header=Buffer.alloc(4)
     header.writeUInt32LE(index.length)
