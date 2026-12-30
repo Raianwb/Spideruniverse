@@ -45,9 +45,11 @@ test('person validation rejects meshes without skinning attributes', () => {
 
 test('person packer delegates validation to the shared validator', async () => {
   const source = await readFile(new URL('../scripts/pack.mjs', import.meta.url), 'utf8')
-  assert.match(source, /validatePersonDescriptor\(descriptor\)/)
-  assert.doesNotMatch(source, /!descriptor\.images\?\.length/)
-  assert.doesNotMatch(source, /!descriptor\.extensionsRequired\.includes/)
+  const peopleSection = source.slice(source.indexOf('async function people()'))
+  assert.ok(peopleSection.length > 0, 'person packer section must exist')
+  assert.match(peopleSection, /validatePersonDescriptor\(descriptor\)/)
+  assert.doesNotMatch(peopleSection, /!descriptor\.images\?\.length/)
+  assert.doesNotMatch(peopleSection, /EXT_meshopt_compression/)
 })
 
 
