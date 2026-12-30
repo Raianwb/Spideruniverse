@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { Buffer } from 'node:buffer'
 import { spideruniverseRigName } from '../src/player/rig.js'
+import { validatePersonDescriptor } from '../scripts/person-validation.mjs'
 
 test('Spider-Woman ATSV finger and toe bones map to Spideruniverse sockets', () => {
   assert.equal(spideruniverseRigName('f_index.01.L_5'), 'index_01_l')
@@ -20,11 +21,33 @@ test('wrist sockets are sampled only after the current player pose updates world
   assert.ok(wristRead > update, 'world-matrix refresh must precede wrist outlet sampling')
 })
 
-test('character packer accepts multi-mesh and multi-image skinned models', async () => {
+test('person validation accepts multiple meshes without textures or meshopt', () => {
+  const descriptor = {
+    meshes: [
+      {primitives: [{attributes: {JOINTS_0: 0, WEIGHTS_0: 1}}]},
+      {primitives: [{attributes: {JOINTS_0: 2, WEIGHTS_0: 3}}]}
+    ],
+    skins: [{joints: [0]}],
+    nodes: [{name: 'root'}, {mesh: 0, skin: 0}],
+    buffers: [{byteLength: 64}]
+  }
+  assert.deepEqual(validatePersonDescriptor(descriptor), {valid: true, errors: []})
+})
+
+test('person validation rejects meshes without skinning attributes', () => {
+  const descriptor = {
+    meshes: [{primitives: [{attributes: {POSITION: 0}}]}],
+    skins: [{joints: [0]}],
+    nodes: [{name: 'root'}, {mesh: 0, skin: 0}]
+  }
+  assert.equal(validatePersonDescriptor(descriptor).valid, false)
+})
+
+test('person packer delegates validation to the shared validator', async () => {
   const source = await readFile(new URL('../scripts/pack.mjs', import.meta.url), 'utf8')
-  assert.match(source, /!descriptor\.meshes\?\.length/)
-  assert.match(source, /!descriptor\.images\?\.length/)
-  assert.match(source, /descriptor\.skins\?\.length!==1/)
+  assert.match(source, /validatePersonDescriptor\(descriptor\)/)
+  assert.doesNotMatch(source, /!descriptor\.images\?\.length/)
+  assert.doesNotMatch(source, /!descriptor\.extensionsRequired\.includes/)
 })
 
 
@@ -45,7 +68,6 @@ test('imported character GLBs expose the required Spideruniverse rig', async () 
     const descriptor = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength))
     assert.equal(descriptor.skins?.length, 1, `${id} must have one shared skeleton`)
     assert.ok(descriptor.meshes?.length >= 1, `${id} must have renderable meshes`)
-    assert.ok(descriptor.images?.length >= 1, `${id} must have embedded textures`)
     assert.equal(descriptor.animations?.length ?? 0, 0, `${id} must not embed clips in a person pack`)
     const mapped = new Set(descriptor.skins[0].joints.map(index =>
       spideruniverseRigName(descriptor.nodes[index]?.name ?? '')
