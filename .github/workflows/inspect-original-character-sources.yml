@@ -28,28 +28,39 @@ jobs:
       - name: Download public source archives
         shell: bash
         run: |
-          set +e
+          set -u
           mkdir -p game/source-inspection/{downloads,extracted,glb}
           cd game/source-inspection/downloads
 
-          curl -fL --retry 3 -A "Mozilla/5.0" \
+          fetch_archive() {
+            local name="$1" url="$2" referrer="$3"
+            if curl -fL --retry 2 --retry-all-errors -A "Mozilla/5.0" \
+              -e "$referrer" -H "Origin: https://models.spriters-resource.com" \
+              "$url" -o "$name" && unzip -t "$name" >/dev/null; then
+              echo "DOWNLOAD_OK $name"
+            else
+              rm -f "$name"
+              echo "DOWNLOAD_FAILED $name"
+            fi
+          }
+
+          fetch_archive spider-gwen-mff.zip \
             "https://models.spriters-resource.com/media/assets/345/347912.zip?updated=1755513629" \
-            -o spider-gwen-mff.zip
-          echo "Spider-Gwen download exit: $?"
-
-          curl -fL --retry 3 -A "Mozilla/5.0" \
+            "https://models.spriters-resource.com/mobile/marvelfuturefight/asset/347912/"
+          fetch_archive spider-man-2099-mff.zip \
             "https://models.spriters-resource.com/media/assets/345/347735.zip?updated=1755513575" \
-            -o spider-man-2099-mff.zip
-          echo "Spider-Man 2099 download exit: $?"
-
-          curl -fL --retry 3 -A "Mozilla/5.0" \
+            "https://models.spriters-resource.com/mobile/marvelfuturefight/asset/347735/"
+          fetch_archive spider-man-noir-ds.zip \
             "https://models.spriters-resource.com/media/assets/329/332076.zip?updated=1755508798" \
-            -o spider-man-noir-ds.zip
-          echo "Spider-Man Noir download exit: $?"
+            "https://models.spriters-resource.com/ds_dsi/spidermanshattereddimensions/asset/332076/"
 
-          gdown --fuzzy "https://drive.google.com/file/d/1WhwzDY7IJhefth8fyM_IZ8R3lZWR8Xer/view?usp=sharing" \
-            -O spider-punk-cvrxearth.blend
-          echo "Spider-Punk download exit: $?"
+          if gdown "https://drive.google.com/uc?id=1WhwzDY7IJhefth8fyM_IZ8R3lZWR8Xer" \
+            -O spider-punk-cvrxearth.blend; then
+            echo "DOWNLOAD_OK spider-punk-cvrxearth.blend"
+          else
+            rm -f spider-punk-cvrxearth.blend
+            echo "DOWNLOAD_FAILED spider-punk-cvrxearth.blend"
+          fi
 
           cd ..
           for archive in downloads/*.zip; do
@@ -133,8 +144,19 @@ jobs:
           print(json.dumps(report, indent=2))
           PY
           blender --background --python game/source-inspection/inspect.py -- game/source-inspection
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path('game/source-inspection/inspection.json')
+          report = json.loads(path.read_text())
+          imported = [item['id'] for item in report if item.get('status') == 'imported']
+          print('Modelos importados para inspeção:', ', '.join(imported) if imported else 'nenhum')
+          if not imported:
+              raise SystemExit('Nenhum modelo foi baixado e importado; não marcar a inspeção como sucesso.')
+          PY
 
       - name: Upload inspection report and temporary conversions
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: spiderverse-original-model-inspection
