@@ -1,0 +1,145 @@
+name: Inspect original Spider-Verse character assets
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/inspect-original-character-sources.yml"
+      - "game/models/ATTRIBUTION.md"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install model import tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends blender assimp-utils unzip
+          python3 -m pip install --break-system-packages gdown
+
+      - name: Download public source archives
+        shell: bash
+        run: |
+          set +e
+          mkdir -p game/source-inspection/{downloads,extracted,glb}
+          cd game/source-inspection/downloads
+
+          curl -fL --retry 3 -A "Mozilla/5.0" \
+            "https://models.spriters-resource.com/media/assets/345/347912.zip?updated=1755513629" \
+            -o spider-gwen-mff.zip
+          echo "Spider-Gwen download exit: $?"
+
+          curl -fL --retry 3 -A "Mozilla/5.0" \
+            "https://models.spriters-resource.com/media/assets/345/347735.zip?updated=1755513575" \
+            -o spider-man-2099-mff.zip
+          echo "Spider-Man 2099 download exit: $?"
+
+          curl -fL --retry 3 -A "Mozilla/5.0" \
+            "https://models.spriters-resource.com/media/assets/329/332076.zip?updated=1755508798" \
+            -o spider-man-noir-ds.zip
+          echo "Spider-Man Noir download exit: $?"
+
+          gdown --fuzzy "https://drive.google.com/file/d/1WhwzDY7IJhefth8fyM_IZ8R3lZWR8Xer/view?usp=sharing" \
+            -O spider-punk-cvrxearth.blend
+          echo "Spider-Punk download exit: $?"
+
+          cd ..
+          for archive in downloads/*.zip; do
+            [ -f "$archive" ] || continue
+            name="$(basename "$archive" .zip)"
+            mkdir -p "extracted/$name"
+            unzip -oq "$archive" -d "extracted/$name"
+          done
+          find downloads extracted -type f -printf '%p %s bytes\n' | sort
+
+      - name: Import, inspect skeletons and export temporary GLBs
+        shell: bash
+        run: |
+          cat > game/source-inspection/inspect.py <<'PY'
+          import bpy, json, os, sys, traceback
+          from pathlib import Path
+
+          root = Path(sys.argv[sys.argv.index('--') + 1]).resolve()
+          report = []
+          sources = [
+              ('spider-gwen', root / 'extracted/spider-gwen-mff'),
+              ('spider-man-2099', root / 'extracted/spider-man-2099-mff'),
+              ('spider-man-noir', root / 'extracted/spider-man-noir-ds'),
+              ('spider-punk', root / 'downloads'),
+          ]
+
+          for character, folder in sources:
+              files = []
+              if folder.exists():
+                  if character == 'spider-punk':
+                      files = list(folder.glob('spider-punk-cvrxearth.blend'))
+                  else:
+                      files = [p for p in folder.rglob('*') if p.suffix.lower() in ('.fbx', '.dae')]
+              if not files:
+                  report.append({'id': character, 'status': 'source-file-not-found'})
+                  continue
+
+              source = sorted(files, key=lambda p: (p.suffix.lower() != '.fbx', -p.stat().st_size))[0]
+              try:
+                  bpy.ops.wm.read_factory_settings(use_empty=True)
+                  if source.suffix.lower() == '.blend':
+                      bpy.ops.wm.open_mainfile(filepath=str(source))
+                  elif source.suffix.lower() == '.fbx':
+                      bpy.ops.import_scene.fbx(filepath=str(source), automatic_bone_orientation=False)
+                  elif source.suffix.lower() == '.dae':
+                      if not hasattr(bpy.ops.wm, 'collada_import'):
+                          raise RuntimeError('Blender build has no Collada importer')
+                      bpy.ops.wm.collada_import(filepath=str(source))
+
+                  meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+                  rigs = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE']
+                  bones = sorted({b.name for rig in rigs for b in rig.data.bones})
+                  weighted = [o.name for o in meshes if len(o.vertex_groups) > 0]
+                  vertices = sum(len(o.data.vertices) for o in meshes)
+                  faces = sum(len(o.data.polygons) for o in meshes)
+                  textures = sorted({Path(img.filepath).name for img in bpy.data.images if img and img.filepath})
+                  result = {
+                      'id': character, 'source': str(source.relative_to(root)),
+                      'format': source.suffix.lower(), 'meshes': len(meshes),
+                      'armatures': len(rigs), 'bones': bones, 'weighted_meshes': weighted,
+                      'vertices': vertices, 'faces': faces, 'textures': textures,
+                      'status': 'imported'
+                  }
+                  if meshes:
+                      out = root / 'glb' / (character + '.glb')
+                      out.parent.mkdir(parents=True, exist_ok=True)
+                      bpy.ops.export_scene.gltf(filepath=str(out), export_format='GLB',
+                          export_animations=False, export_skins=True, export_morph=False)
+                      result['glb'] = str(out.relative_to(root))
+                      result['glb_bytes'] = out.stat().st_size
+                  else:
+                      result['status'] = 'no-meshes'
+                  report.append(result)
+              except Exception as exc:
+                  report.append({'id': character, 'source': str(source.relative_to(root)),
+                      'status': 'import-failed', 'error': str(exc),
+                      'trace': traceback.format_exc()[-3000:]})
+
+          (root / 'inspection.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+          print(json.dumps(report, indent=2))
+          PY
+          blender --background --python game/source-inspection/inspect.py -- game/source-inspection
+
+      - name: Upload inspection report and temporary conversions
+        uses: actions/upload-artifact@v4
+        with:
+          name: spiderverse-original-model-inspection
+          path: |
+            game/source-inspection/inspection.json
+            game/source-inspection/glb/
+            game/source-inspection/downloads/
+          if-no-files-found: warn
+          retention-days: 7
