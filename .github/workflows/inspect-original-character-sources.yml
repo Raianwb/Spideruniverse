@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           cat > game/source-inspection/inspect.py <<'PY'
-          import bpy, json, os, sys, traceback
+          import bpy, json, os, sys, traceback, subprocess
           from pathlib import Path
 
           root = Path(sys.argv[sys.argv.index('--') + 1]).resolve()
@@ -95,9 +95,10 @@ jobs:
                   elif source.suffix.lower() == '.fbx':
                       bpy.ops.import_scene.fbx(filepath=str(source), automatic_bone_orientation=False)
                   elif source.suffix.lower() == '.dae':
-                      if not hasattr(bpy.ops.wm, 'collada_import'):
-                          raise RuntimeError('Blender build has no Collada importer')
-                      bpy.ops.wm.collada_import(filepath=str(source))
+                      converted = root / 'glb' / (character + '-assimp.glb')
+                      converted.parent.mkdir(parents=True, exist_ok=True)
+                      subprocess.run(['assimp', 'export', str(source), str(converted), '-f', 'glb2'], check=True)
+                      bpy.ops.import_scene.gltf(filepath=str(converted))
 
                   meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
                   rigs = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE']
