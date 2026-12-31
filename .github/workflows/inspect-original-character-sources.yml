@@ -161,6 +161,11 @@ jobs:
                       out = root / 'glb' / (character + '.glb')
                       out.parent.mkdir(parents=True, exist_ok=True)
                       descriptor, embedded_images = embed_glb_images(converted, source.parent, out)
+                      subprocess.run(['python3', 'game/scripts/extend-bip-finger-tips.py', str(out), character], check=True)
+                      # Reload the descriptor after adding the missing distal finger joints.
+                      glb_raw = out.read_bytes()
+                      glb_json_length = struct.unpack_from('<I', glb_raw, 12)[0]
+                      descriptor = json.loads(glb_raw[20:20 + glb_json_length].decode('utf-8').rstrip(' \\t\\r\\n\\0'))
                       bpy.ops.import_scene.gltf(filepath=str(out))
 
                   meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
@@ -174,10 +179,11 @@ jobs:
                       'id': character, 'source': str(source.relative_to(root)),
                       'format': source.suffix.lower(), 'meshes': len(meshes),
                       'armatures': len(rigs), 'bones': bones, 'weighted_meshes': weighted,
-                      'vertices': vertices, 'faces': faces, 'textures': textures,
+                      'vertices': vertices, 'faces': faces,
+                      'textures': len(descriptor.get('images', [])),
                       'embedded_images': embedded_images,
                       'skins': len(descriptor.get('skins', [])),
-                      'animation_clips_removed': len(descriptor.get('animations', [])),
+                      'animation_clips_remaining': len(descriptor.get('animations', [])),
                       'status': 'imported'
                   }
                   if meshes:
