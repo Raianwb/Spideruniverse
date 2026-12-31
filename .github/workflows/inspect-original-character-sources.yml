@@ -9,7 +9,7 @@ on:
       - "game/models/ATTRIBUTION.md"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   inspect:
@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
 
       - name: Install model import tools
         run: |
@@ -220,6 +222,43 @@ jobs:
               if item.get('animation_clips_remaining') != 0:
                   raise SystemExit(f'{key}: o GLB final ainda contém animações')
           PY
+
+      - name: Copy validated original characters into the game
+        if: success()
+        run: |
+          mkdir -p game/models/people
+          cp game/source-inspection/glb/spider-gwen.glb game/models/people/spider-gwen.glb
+          cp game/source-inspection/glb/spider-man-2099.glb game/models/people/spider-man-2099.glb
+          cp game/source-inspection/glb/spider-noir.glb game/models/people/spider-noir.glb
+
+      - name: Set up Node.js 24
+        if: success()
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Run the full game test suite
+        if: success()
+        working-directory: game
+        run: |
+          npm ci
+          npm test
+
+      - name: Commit tested original character models to the PR branch
+        if: success()
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add game/models/people/spider-gwen.glb game/models/people/spider-man-2099.glb game/models/people/spider-noir.glb
+          if git diff --cached --quiet; then
+            echo "Os três modelos já estão versionados."
+          else
+            git commit -m "Add validated original Spider-Verse game models"
+            git push origin "HEAD:${TARGET_BRANCH}"
+          fi
 
       - name: Upload inspection report and temporary conversions
         if: always()
