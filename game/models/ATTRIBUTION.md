@@ -14,7 +14,7 @@ O arquivo GLB do personagem principal foi fornecido pelo usuário. O pipeline Sp
 | Personagem | Autor do modelo | Fonte original | Licença indicada na fonte |
 |---|---|---|---|
 | Spider-Gwen | GekWyd | https://sketchfab.com/3d-models/rigged-spider-gwen-e4eed2c10e7d4a3ab511b50a870f5fec | CC BY |
-| Miles Morales | J.azali | https://sketchfab.com/3d-models/miles-morales-spiderman-rigged-1f14295a7cf747ebbd7df5ce61cdb85b | CC BY 4.0 nos metadados do GLB |
+| Miles Morales | CVRxEarth | https://sketchfab.com/3d-models/miles-morales-across-the-spider-verse-e07f49a8eb2e45adb0946d8c243a17ad | CC BY 4.0 nos metadados do GLB |
 | Spider-Man 2099 | CVRxEarth | https://sketchfab.com/3d-models/miguel-ohara-spider-man-across-the-spider-verse-ea60ca0885574fa8a6d85046dd884a60 | CC BY |
 | Spider-Punk | CVRxEarth | https://sketchfab.com/3d-models/spider-punk-from-across-the-spider-verse-31b9e56833d34121a9a0012985c6bc09 | CC BY |
 | Spider-Man Noir | sentientshoebox | https://sketchfab.com/3d-models/spider-man-noir-cac447ee44e9464e971c297f69334bcc | CC BY |
