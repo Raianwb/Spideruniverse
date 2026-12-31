@@ -25,7 +25,8 @@ if (!missing.length) {
 }
 const token = process.env.SKETCHFAB_ACCESS_TOKEN?.trim()
 if (!token) {
-  throw new Error('Faltam GLBs. Configure SKETCHFAB_ACCESS_TOKEN em Settings > Secrets and variables > Actions para baixar os quatro modelos.')
+  console.warn('SKETCHFAB_ACCESS_TOKEN não configurado. Modelos já versionados serão usados; personagens ainda sem GLB (por enquanto, Spider-Punk) continuarão ocultos no seletor.')
+  process.exit(0)
 }
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
