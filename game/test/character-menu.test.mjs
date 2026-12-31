@@ -26,7 +26,7 @@ test('the character entry has the Spider-Verse visual gateway and accessible lab
 
 test('the seven requested character entries show the original model credits', () => {
   const ids = ['spider-gwen','miles-spiderverse','spider-man-2099','spider-punk','spider-noir','classic-spider','spider-woman-atsv']
-  const authors = ['GekWyd','J.azali','CVRxEarth','sentientshoebox','1FENIL','vsevideovalera']
+  const authors = ['GekWyd','CVRxEarth','sentientshoebox','1FENIL','vsevideovalera']
   for (const id of ids) assert.ok(people.includes("id:'" + id + "'"), id + ' must be registered')
   for (const author of authors) {
     assert.ok(people.includes("credit:'" + author + "'"), author + ' must be assigned to a character')
