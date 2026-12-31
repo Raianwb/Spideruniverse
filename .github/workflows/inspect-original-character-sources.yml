@@ -206,10 +206,19 @@ jobs:
           from pathlib import Path
           path = Path('game/source-inspection/inspection.json')
           report = json.loads(path.read_text())
-          imported = [item['id'] for item in report if item.get('status') == 'imported']
-          print('Modelos importados para inspeção:', ', '.join(imported) if imported else 'nenhum')
-          if not imported:
-              raise SystemExit('Nenhum modelo foi baixado e importado; não marcar a inspeção como sucesso.')
+          expected = {'spider-gwen', 'spider-man-2099', 'spider-noir'}
+          by_id = {item['id']: item for item in report}
+          imported = {key for key, item in by_id.items() if item.get('status') == 'imported'}
+          print('Modelos importados para inspeção:', ', '.join(sorted(imported)))
+          missing = sorted(expected - imported)
+          if missing:
+              raise SystemExit('Falha ao importar modelos obrigatórios: ' + ', '.join(missing))
+          for key in sorted(expected):
+              item = by_id[key]
+              if item.get('skins') != 1 or not item.get('embedded_images'):
+                  raise SystemExit(f'{key}: falta rig único ou texturas incorporadas')
+              if item.get('animation_clips_remaining') != 0:
+                  raise SystemExit(f'{key}: o GLB final ainda contém animações')
           PY
 
       - name: Upload inspection report and temporary conversions
