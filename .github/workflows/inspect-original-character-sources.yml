@@ -22,7 +22,7 @@ jobs:
       - name: Install model import tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends blender assimp-utils unzip python3-numpy
+          sudo apt-get install -y --no-install-recommends blender assimp-utils unzip
           python3 -m pip install --break-system-packages gdown
 
       - name: Download public source archives
@@ -77,8 +77,6 @@ jobs:
           cat > game/source-inspection/inspect.py <<'PY'
           import bpy, json, os, sys, traceback, subprocess
           from pathlib import Path
-          sys.path.append('/usr/lib/python3/dist-packages')
-          import numpy
 
           root = Path(sys.argv[sys.argv.index('--') + 1]).resolve()
           report = []
@@ -105,9 +103,7 @@ jobs:
                   bpy.ops.wm.read_factory_settings(use_empty=True)
                   if source.suffix.lower() == '.blend':
                       bpy.ops.wm.open_mainfile(filepath=str(source))
-                  elif source.suffix.lower() == '.fbx':
-                      bpy.ops.import_scene.fbx(filepath=str(source))
-                  elif source.suffix.lower() == '.dae':
+                  elif source.suffix.lower() in ('.fbx', '.dae'):
                       converted = root / 'glb' / (character + '-assimp.glb')
                       converted.parent.mkdir(parents=True, exist_ok=True)
                       subprocess.run(['assimp', 'export', str(source), str(converted), '-f', 'glb2'], check=True)
