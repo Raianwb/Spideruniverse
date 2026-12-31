@@ -1,4 +1,4 @@
-import {mkdtemp,mkdir,readdir,rm,writeFile} from 'node:fs/promises'
+import {access,mkdtemp,mkdir,readdir,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
@@ -12,15 +12,24 @@ const models = [
   {id:'spider-noir',uid:'cac447ee44e9464e971c297f69334bcc',author:'sentientshoebox'}
 ]
 
+const destination = 'models/people'
+await mkdir(destination,{recursive:true})
+const missing = []
+for (const model of models) {
+  try { await access(join(destination,model.id+'.glb')) }
+  catch { missing.push(model) }
+}
+if (!missing.length) {
+  console.log('Os quatro GLBs adicionais já estão versionados; nenhum token Sketchfab é necessário.')
+  process.exit(0)
+}
 const token = process.env.SKETCHFAB_ACCESS_TOKEN?.trim()
 if (!token) {
-  throw new Error('Configure SKETCHFAB_ACCESS_TOKEN em Settings > Secrets and variables > Actions para baixar os quatro modelos e gerar o APK completo.')
+  throw new Error('Faltam GLBs. Configure SKETCHFAB_ACCESS_TOKEN em Settings > Secrets and variables > Actions para baixar os quatro modelos.')
 }
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 const temporary = await mkdtemp(join(tmpdir(),'spideruniverse-models-'))
-const destination = 'models/people'
-await mkdir(destination,{recursive:true})
 
 async function walk(folder) {
   const found = []
@@ -33,7 +42,7 @@ async function walk(folder) {
 }
 
 try {
-  for (const model of models) {
+  for (const model of missing) {
     console.log('Obtendo modelo Sketchfab:',model.id,'— autor:',model.author)
     const response = await fetch('https://api.sketchfab.com/v3/models/'+model.uid+'/download',{
       headers:{Authorization:'Bearer '+token}

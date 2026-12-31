@@ -37,6 +37,8 @@ test('the seven requested character entries show the original model credits', ()
 
 test('the offline APK build downloads and stages the four additional models', () => {
   assert.ok(workflow.includes('SKETCHFAB_ACCESS_TOKEN'))
+  assert.ok(workflow.includes('contents: write'))
+  assert.ok(workflow.includes('git -C .. push origin'))
   for (const id of ['spider-gwen','spider-man-2099','spider-punk','spider-noir']) {
     assert.ok(workflow.includes(id), id + ' must be staged for the offline pack')
   }
