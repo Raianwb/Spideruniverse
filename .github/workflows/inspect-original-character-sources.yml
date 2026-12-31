@@ -1,0 +1,273 @@
+name: Inspect original Spider-Verse character assets
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/inspect-original-character-sources.yml"
+      - "game/models/ATTRIBUTION.md"
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+
+      - name: Install model import tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends blender assimp-utils unzip python3-numpy
+          python3 -m pip install --break-system-packages gdown
+
+      - name: Download public source archives
+        shell: bash
+        run: |
+          set -u
+          mkdir -p game/source-inspection/{downloads,extracted,glb}
+          cd game/source-inspection/downloads
+
+          fetch_archive() {
+            local name="$1" url="$2" referrer="$3"
+            if curl -fL --retry 2 --retry-all-errors -A "Mozilla/5.0" \
+              -e "$referrer" -H "Origin: https://models.spriters-resource.com" \
+              "$url" -o "$name" && unzip -t "$name" >/dev/null; then
+              echo "DOWNLOAD_OK $name"
+            else
+              rm -f "$name"
+              echo "DOWNLOAD_FAILED $name"
+            fi
+          }
+
+          fetch_archive spider-gwen-mff.zip \
+            "https://assetsrip.com/download/32b353f69aa5/?v=3984501&save=1" \
+            "https://assetsrip.com/mobile/marvel-future-fight/spider-gwen-across-the-spider-verse/"
+          fetch_archive spider-man-2099-mff.zip \
+            "https://assetsrip.com/download/6f637c5ffca1/?v=4181074&save=1" \
+            "https://assetsrip.com/mobile/marvel-future-fight/spider-man-2099-across-the-spider-verse/"
+          fetch_archive spider-man-noir-msf.zip \
+            "https://assetsrip.com/download/11a40d14f7e1/?v=5165562&save=1" \
+            "https://assetsrip.com/mobile/marvel-strike-force/spider-man-noir/"
+
+          if gdown "https://drive.google.com/uc?id=1WhwzDY7IJhefth8fyM_IZ8R3lZWR8Xer" \
+            -O spider-punk-cvrxearth.blend; then
+            echo "DOWNLOAD_OK spider-punk-cvrxearth.blend"
+          else
+            rm -f spider-punk-cvrxearth.blend
+            echo "DOWNLOAD_FAILED spider-punk-cvrxearth.blend"
+          fi
+
+          cd ..
+          for archive in downloads/*.zip; do
+            [ -f "$archive" ] || continue
+            name="$(basename "$archive" .zip)"
+            mkdir -p "extracted/$name"
+            unzip -oq "$archive" -d "extracted/$name"
+          done
+          find downloads extracted -type f -printf '%p %s bytes\n' | sort
+
+      - name: Import, inspect skeletons and embed original textures into GLBs
+        shell: bash
+        run: |
+          cat > game/source-inspection/inspect.py <<'PY'
+          import bpy, json, os, sys, traceback, subprocess, struct, mimetypes
+          from pathlib import Path
+          sys.path.append('/usr/lib/python3/dist-packages')
+          import numpy
+
+          def embed_glb_images(source_glb, texture_dir, output_glb):
+              raw = source_glb.read_bytes()
+              magic, version, total = struct.unpack_from('<4sII', raw, 0)
+              if magic != b'glTF' or version != 2 or total != len(raw):
+                  raise ValueError(f'Invalid GLB header: {source_glb}')
+              json_length, json_type = struct.unpack_from('<II', raw, 12)
+              if json_type != 0x4E4F534A:
+                  raise ValueError('GLB first chunk is not JSON')
+              descriptor = json.loads(raw[20:20 + json_length].decode('utf-8').rstrip(' \\t\\r\\n\\0'))
+              cursor = 20 + json_length
+              bin_length, bin_type = struct.unpack_from('<II', raw, cursor)
+              if bin_type != 0x004E4942:
+                  raise ValueError('GLB second chunk is not BIN')
+              binary = bytearray(raw[cursor + 8:cursor + 8 + bin_length])
+              cursor += 8 + bin_length
+              if cursor != len(raw):
+                  raise ValueError('Unexpected GLB trailing chunk')
+              embedded = 0
+              for image in descriptor.get('images', []):
+                  uri = image.get('uri')
+                  if not uri:
+                      continue
+                  image_path = texture_dir / Path(uri.split('?')[0]).name
+                  if not image_path.is_file():
+                      raise FileNotFoundError(f'Missing texture referenced by GLB: {image_path}')
+                  image_bytes = image_path.read_bytes()
+                  while len(binary) % 4:
+                      binary.append(0)
+                  offset = len(binary)
+                  binary.extend(image_bytes)
+                  views = descriptor.setdefault('bufferViews', [])
+                  image['bufferView'] = len(views)
+                  views.append({'buffer': 0, 'byteOffset': offset, 'byteLength': len(image_bytes)})
+                  image['mimeType'] = mimetypes.guess_type(image_path.name)[0] or 'image/png'
+                  del image['uri']
+                  embedded += 1
+              descriptor['animations'] = []
+              if not descriptor.get('buffers'):
+                  raise ValueError('GLB is missing its buffer descriptor')
+              descriptor['buffers'][0]['byteLength'] = len(binary)
+              json_bytes = json.dumps(descriptor, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+              json_bytes += b' ' * ((4 - len(json_bytes) % 4) % 4)
+              while len(binary) % 4:
+                  binary.append(0)
+              chunks = struct.pack('<II', len(json_bytes), 0x4E4F534A) + json_bytes
+              chunks += struct.pack('<II', len(binary), 0x004E4942) + bytes(binary)
+              output_glb.write_bytes(b'glTF' + struct.pack('<II', 2, 12 + len(chunks)) + chunks)
+              return descriptor, embedded
+
+          root = Path(sys.argv[sys.argv.index('--') + 1]).resolve()
+          report = []
+          sources = [
+              ('spider-gwen', root / 'extracted/spider-gwen-mff'),
+              ('spider-man-2099', root / 'extracted/spider-man-2099-mff'),
+              ('spider-noir', root / 'extracted/spider-man-noir-msf'),
+              ('spider-punk', root / 'downloads'),
+          ]
+
+          for character, folder in sources:
+              files = []
+              if folder.exists():
+                  if character == 'spider-punk':
+                      files = list(folder.glob('spider-punk-cvrxearth.blend'))
+                  else:
+                      files = [p for p in folder.rglob('*') if p.suffix.lower() in ('.fbx', '.dae')]
+              if not files:
+                  report.append({'id': character, 'status': 'source-file-not-found'})
+                  continue
+
+              source = sorted(files, key=lambda p: (p.suffix.lower() != '.fbx', -p.stat().st_size))[0]
+              try:
+                  bpy.ops.wm.read_factory_settings(use_empty=True)
+                  if source.suffix.lower() == '.blend':
+                      bpy.ops.wm.open_mainfile(filepath=str(source))
+                  elif source.suffix.lower() in ('.fbx', '.dae'):
+                      converted = root / 'glb' / (character + '-assimp.glb')
+                      converted.parent.mkdir(parents=True, exist_ok=True)
+                      subprocess.run(['assimp', 'export', str(source), str(converted), '-f', 'glb2'], check=True)
+                      out = root / 'glb' / (character + '.glb')
+                      out.parent.mkdir(parents=True, exist_ok=True)
+                      descriptor, embedded_images = embed_glb_images(converted, source.parent, out)
+                      subprocess.run(['python3', 'game/scripts/extend-bip-finger-tips.py', str(out), character], check=True)
+                      # Reload the descriptor after adding the missing distal finger joints.
+                      glb_raw = out.read_bytes()
+                      glb_json_length = struct.unpack_from('<I', glb_raw, 12)[0]
+                      descriptor = json.loads(glb_raw[20:20 + glb_json_length].decode('utf-8').rstrip(' \\t\\r\\n\\0'))
+                      bpy.ops.import_scene.gltf(filepath=str(out))
+
+                  meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+                  rigs = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE']
+                  bones = sorted({b.name for rig in rigs for b in rig.data.bones})
+                  weighted = [o.name for o in meshes if len(o.vertex_groups) > 0]
+                  vertices = sum(len(o.data.vertices) for o in meshes)
+                  faces = sum(len(o.data.polygons) for o in meshes)
+                  textures = sorted({Path(img.filepath).name for img in bpy.data.images if img and img.filepath})
+                  result = {
+                      'id': character, 'source': str(source.relative_to(root)),
+                      'format': source.suffix.lower(), 'meshes': len(meshes),
+                      'armatures': len(rigs), 'bones': bones, 'weighted_meshes': weighted,
+                      'vertices': vertices, 'faces': faces,
+                      'textures': len(descriptor.get('images', [])),
+                      'embedded_images': embedded_images,
+                      'skins': len(descriptor.get('skins', [])),
+                      'animation_clips_remaining': len(descriptor.get('animations', [])),
+                      'status': 'imported'
+                  }
+                  if meshes:
+                      result['glb'] = str(out.relative_to(root))
+                      result['glb_bytes'] = out.stat().st_size
+                  else:
+                      result['status'] = 'no-meshes'
+                  report.append(result)
+              except Exception as exc:
+                  report.append({'id': character, 'source': str(source.relative_to(root)),
+                      'status': 'import-failed', 'error': str(exc),
+                      'trace': traceback.format_exc()[-3000:]})
+
+          (root / 'inspection.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+          print(json.dumps(report, indent=2))
+          PY
+          blender --background --python game/source-inspection/inspect.py -- game/source-inspection
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path('game/source-inspection/inspection.json')
+          report = json.loads(path.read_text())
+          expected = {'spider-gwen', 'spider-man-2099', 'spider-noir'}
+          by_id = {item['id']: item for item in report}
+          imported = {key for key, item in by_id.items() if item.get('status') == 'imported'}
+          print('Modelos importados para inspeção:', ', '.join(sorted(imported)))
+          missing = sorted(expected - imported)
+          if missing:
+              raise SystemExit('Falha ao importar modelos obrigatórios: ' + ', '.join(missing))
+          for key in sorted(expected):
+              item = by_id[key]
+              if item.get('skins') != 1 or not item.get('embedded_images'):
+                  raise SystemExit(f'{key}: falta rig único ou texturas incorporadas')
+              if item.get('animation_clips_remaining') != 0:
+                  raise SystemExit(f'{key}: o GLB final ainda contém animações')
+          PY
+
+      - name: Copy validated original characters into the game
+        if: success()
+        run: |
+          mkdir -p game/models/people
+          cp game/source-inspection/glb/spider-gwen.glb game/models/people/spider-gwen.glb
+          cp game/source-inspection/glb/spider-man-2099.glb game/models/people/spider-man-2099.glb
+          cp game/source-inspection/glb/spider-noir.glb game/models/people/spider-noir.glb
+
+      - name: Set up Node.js 24
+        if: success()
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Run the full game test suite
+        if: success()
+        working-directory: game
+        run: |
+          npm ci
+          npm test
+
+      - name: Commit tested original character models to the PR branch
+        if: success()
+        env:
+          TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add game/models/people/spider-gwen.glb game/models/people/spider-man-2099.glb game/models/people/spider-noir.glb
+          if git diff --cached --quiet; then
+            echo "Os três modelos já estão versionados."
+          else
+            git commit -m "Add validated original Spider-Verse game models"
+            git push origin "HEAD:${TARGET_BRANCH}"
+          fi
+
+      - name: Upload inspection report and temporary conversions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spiderverse-original-model-inspection
+          path: |
+            game/source-inspection/inspection.json
+            game/source-inspection/glb/
+            game/source-inspection/downloads/
+          if-no-files-found: warn
+          retention-days: 7

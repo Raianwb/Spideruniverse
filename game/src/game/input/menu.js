@@ -11,9 +11,10 @@ import { icon, stubMarkup } from './ink.js'
 export const key = text => '<kbd>'+text+'</kbd>'
 // A tile to a page of the menu (overlay.js offer()), hidden until the
 // game offers it. Account shows the portrait of the person playing.
+const spiderMark = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1M12 2l-2 3m2-3 2 3M22 12l-3-2m3 2-3 2M12 22l-2-3m2 3 2-3M2 12l3-2m-3 2 3 2" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><path d="M12 7.2c-2.8-2.4-5.2-.1-4.3 2.4.5 1.3 2.3 2.1 4.3 2.4 2-.3 3.8-1.1 4.3-2.4.9-2.5-1.5-4.8-4.3-2.4Z" fill="currentColor"/></svg>'
 const tile = (page, label, glyph) => `
-  <button data-panel="${page}" type="button" aria-haspopup="dialog" hidden>
-    ${glyph === 'swatch' ? '<i class="swatch"></i>' : icon(glyph)}<span>${label}</span>
+  <button data-panel="${page}" type="button" aria-haspopup="dialog" class="${page === 'characters' ? 'spider-portal' : ''}" hidden>
+    ${page === 'characters' ? spiderMark : glyph === 'swatch' ? '<i class="swatch"></i>' : icon(glyph)}<span>${label}</span>
   </button>`
 const button = (action, label, glyph, code='') => `
   <button data-do="${action}" type="button"${code ? ` aria-keyshortcuts="${code === 'Esc'?'Escape':code}"` : ''}>
@@ -82,7 +83,7 @@ export function markup({signup=false, state={}, device={}, mode='keys'}={}) {
           ${button('resume','Resume','play','Esc')}
         </header>
         <div class="actions" role="group" aria-label="Menu">
-          ${tile('characters','Characters','people')}
+          ${tile('characters','Spider-Verse','spider')}
           ${tile('map','Map','map')}
           ${tile('controls','Controls','keys')}
           ${tile('graphics','Graphics','gauge')}

@@ -1,6 +1,32 @@
 const FIXED = {
   hips: 'hip',
   hip: 'hip',
+  lefttoes: 'ball_l',
+  righttoes: 'ball_r',
+  bip001: 'root',
+  bip001pelvis: 'hip',
+  bip001spine: 'spine_01',
+  bip001spine1: 'spine_02',
+  bip001spine2: 'spine_03',
+  bip001neck: 'neck',
+  bip001head: 'head',
+  bip001lclavicle: 'shoulder_l',
+  bip001lupperarm: 'upperarm_l',
+  bip001lforearm: 'lowerarm_l',
+  bip001lhand: 'hand_l',
+  bip001lthigh: 'upperleg_l',
+  bip001lcalf: 'lowerleg_l',
+  bip001lfoot: 'foot_l',
+  bip001ltoe0: 'ball_l',
+  bip001rclavicle: 'shoulder_r',
+  bip001rupperarm: 'upperarm_r',
+  bip001rforearm: 'lowerarm_r',
+  bip001rhand: 'hand_r',
+  bip001rthigh: 'upperleg_r',
+  bip001rcalf: 'lowerleg_r',
+  bip001rfoot: 'foot_r',
+  bip001rtoe0: 'ball_r',
+  charspidermannoirmeshprefab: 'root',
   spine: 'spine_01',
   spine1: 'spine_02',
   spine2: 'spine_03',
@@ -48,6 +74,20 @@ export function spideruniverseRigName(value) {
   if (toe) return `ball_${toe[1].toLowerCase()}`
 
   const key = raw.replace(/[^a-z0-9]/gi, '').toLowerCase()
+
+  // Marvel Future Fight Bip001 skeletons use five numbered finger chains:
+  // Finger0..Finger4 are the first phalanges, Finger01..Finger41 the second,
+  // and Finger01_end..Finger41_end the distal joints.
+  const bipFingerEnd = key.match(/^bip001([lr])finger([0-4])1end$/)
+  if (bipFingerEnd) {
+    const digit = ['thumb','index','middle','ring','pinky'][Number(bipFingerEnd[2])]
+    return `${digit}_03_${bipFingerEnd[1]}`
+  }
+  const bipFinger = key.match(/^bip001([lr])finger([0-4])([1]?)$/)
+  if (bipFinger) {
+    const digit = ['thumb','index','middle','ring','pinky'][Number(bipFinger[2])]
+    return `${digit}_0${bipFinger[3] ? '2' : '1'}_${bipFinger[1]}`
+  }
 
   if (FIXED[key]) return FIXED[key]
 

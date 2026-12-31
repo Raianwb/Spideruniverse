@@ -6,7 +6,7 @@ on:
     branches: [ main ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -38,16 +38,26 @@ jobs:
 
       - name: Install game dependencies and prepare local assets
         working-directory: game
+        env:
+          SKETCHFAB_ACCESS_TOKEN: ${{ secrets.SKETCHFAB_ACCESS_TOKEN }}
         run: |
           npm ci
+          node scripts/fetch-sketchfab-people.mjs
           mkdir -p out/scans/people
           cp models/SpideruniversePlayer.glb out/scans/SpideruniversePlayer.glb
-          for person in tam nia kai miles-spiderverse classic-spider spider-woman-atsv; do
+          for person in tam nia kai miles-spiderverse classic-spider spider-woman-atsv spider-gwen spider-man-2099 spider-punk spider-noir; do
             if [ -s "models/people/${person}.glb" ]; then
               cp "models/people/${person}.glb" "out/scans/people/${person}.glb"
             fi
           done
           npm test
+          git -C .. config user.name "github-actions[bot]"
+          git -C .. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C .. add game/models/people/spider-gwen.glb game/models/people/spider-man-2099.glb game/models/people/spider-punk.glb game/models/people/spider-noir.glb
+          if ! git -C .. diff --cached --quiet; then
+            git -C .. commit -m "Add validated Spider-Verse character models"
+            git -C .. push origin "HEAD:${GITHUB_REF#refs/heads/}"
+          fi
           npm run pack
           npm run sound
           npm run build -- --mode android

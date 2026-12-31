@@ -30,8 +30,12 @@ export function markup(list, worn) {
 // The people: one button each, their portrait over their name, the one
 // playing pressed. The portraits load once the panel is on show.
 export function personMarkup(list, playing) {
-  return list.map(p=>`<button type="button" class="swatch person" data-person="${p.id}" aria-pressed="${p.id === playing}"`+
-    ` aria-label="${p.name}" title="${p.name}"><i><img src="${p.picture}" alt="" width="56" height="56" loading="lazy" decoding="async"></i><b>${p.name}</b></button>`).join('')
+  return list.map(p=>{
+    const credit = p.credit ? `Model by ${p.credit}` : ''
+    const byline = credit ? `<small>${credit}</small>` : ''
+    return `<button type="button" class="swatch person" data-person="${p.id}" aria-pressed="${p.id === playing}"`+
+      ` aria-label="${p.name}${credit ? ' · '+credit : ''}" title="${p.name}${credit ? ' · '+credit : ''}"><i><img src="${p.picture}" alt="" width="56" height="56" loading="lazy" decoding="async"></i><b>${p.name}</b>${byline}</button>`
+  }).join('')
 }
 
 // The rope colors: one button each, named, the one in use pressed.
@@ -63,11 +67,11 @@ export function outfitPanel({wardrobe, name = null}) {
   node.className = 'outfits'
   node.setAttribute('role','group')
   node.setAttribute('aria-labelledby','outfit-title')
-  node.innerHTML = '<header><h2 id="outfit-title">Characters</h2>'+
+  node.innerHTML = '<header><h2 id="outfit-title">Spider-Verse</h2>'+
     `<button type="button" class="back">${arrow}<span>Back</span></button></header>`+
-    '<h3 id="person-head">Person</h3>'+
+    '<h3 id="person-head">Choose your hero</h3>'+
     '<div class="people" role="group" aria-labelledby="person-head"></div>'+
-    '<h3 id="outfit-head">Outfit</h3>'+
+    '<h3 id="outfit-head">Suit</h3>'+
     '<div class="wardrobe" role="group" aria-labelledby="outfit-head"></div>'+
     '<div class="outfit-say" role="status"></div>'+
     '<h3 id="rope-head">Rope color</h3>'+
