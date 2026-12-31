@@ -14,3 +14,10 @@ test('the local Characters panel is reachable from the offline pause menu', () =
   assert.match(outfits, /label:'Characters'/)
   assert.doesNotMatch(menu, /tile\('entry','Account'/)
 })
+
+test('the character entry has the Spider-Verse visual gateway and accessible label', () => {
+  assert.match(menu, /spider-portal/)
+  assert.match(menu, /aria-haspopup="dialog"/)
+  assert.match(menu, /spiderMark/)
+  assert.match(outfits, /Choose your hero/)
+})

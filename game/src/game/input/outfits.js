@@ -63,11 +63,11 @@ export function outfitPanel({wardrobe, name = null}) {
   node.className = 'outfits'
   node.setAttribute('role','group')
   node.setAttribute('aria-labelledby','outfit-title')
-  node.innerHTML = '<header><h2 id="outfit-title">Characters</h2>'+
+  node.innerHTML = '<header><h2 id="outfit-title">Spider-Verse</h2>'+
     `<button type="button" class="back">${arrow}<span>Back</span></button></header>`+
-    '<h3 id="person-head">Person</h3>'+
+    '<h3 id="person-head">Choose your hero</h3>'+
     '<div class="people" role="group" aria-labelledby="person-head"></div>'+
-    '<h3 id="outfit-head">Outfit</h3>'+
+    '<h3 id="outfit-head">Suit</h3>'+
     '<div class="wardrobe" role="group" aria-labelledby="outfit-head"></div>'+
     '<div class="outfit-say" role="status"></div>'+
     '<h3 id="rope-head">Rope color</h3>'+
