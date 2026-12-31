@@ -63,8 +63,15 @@ test('imported character GLBs expose the required Spideruniverse rig', async () 
     ...['thumb','index','middle','ring','pinky'].flatMap(name =>
       ['l','r'].flatMap(side => [1,2,3].map(n => `${name}_0${n}_${side}`)))
   ]
-  for (const id of ['miles-spiderverse','classic-spider','spider-woman-atsv']) {
-    const bytes = await readFile(new URL(`../models/people/${id}.glb`, import.meta.url))
+  const optional = new Set(['spider-gwen','spider-man-2099','spider-punk','spider-noir'])
+  for (const id of ['miles-spiderverse','classic-spider','spider-woman-atsv',...optional]) {
+    let bytes
+    try {
+      bytes = await readFile(new URL(`../models/people/${id}.glb`, import.meta.url))
+    } catch (error) {
+      if (optional.has(id) && error.code === 'ENOENT') continue
+      throw error
+    }
     assert.equal(bytes.toString('ascii', 0, 4), 'glTF', `${id} must be a GLB`)
     const jsonLength = bytes.readUInt32LE(12)
     const descriptor = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength))
@@ -86,7 +93,7 @@ test('character packer includes hyphenated Spider-Verse model ids', async () => 
   const end = source.indexOf('/.test(f)', start + 11)
   assert.ok(start >= 0 && end > start, 'GLB filename filter must exist')
   const pattern = new RegExp(source.slice(start + 11, end))
-  for (const id of ['miles-spiderverse', 'classic-spider', 'spider-woman-atsv']) {
+  for (const id of ['spider-gwen','miles-spiderverse','spider-man-2099','spider-punk','spider-noir','classic-spider','spider-woman-atsv']) {
     assert.ok(pattern.test(id + '.glb'), id + ' must be packed')
   }
 })

@@ -30,8 +30,12 @@ export function markup(list, worn) {
 // The people: one button each, their portrait over their name, the one
 // playing pressed. The portraits load once the panel is on show.
 export function personMarkup(list, playing) {
-  return list.map(p=>`<button type="button" class="swatch person" data-person="${p.id}" aria-pressed="${p.id === playing}"`+
-    ` aria-label="${p.name}" title="${p.name}"><i><img src="${p.picture}" alt="" width="56" height="56" loading="lazy" decoding="async"></i><b>${p.name}</b></button>`).join('')
+  return list.map(p=>{
+    const credit = p.credit ? `Model by ${p.credit}` : ''
+    const byline = credit ? `<small>${credit}</small>` : ''
+    return `<button type="button" class="swatch person" data-person="${p.id}" aria-pressed="${p.id === playing}"`+
+      ` aria-label="${p.name}${credit ? ' · '+credit : ''}" title="${p.name}${credit ? ' · '+credit : ''}"><i><img src="${p.picture}" alt="" width="56" height="56" loading="lazy" decoding="async"></i><b>${p.name}</b>${byline}</button>`
+  }).join('')
 }
 
 // The rope colors: one button each, named, the one in use pressed.

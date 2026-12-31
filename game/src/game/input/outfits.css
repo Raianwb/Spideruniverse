@@ -160,3 +160,23 @@ body:has(.ink-controls dialog[open]>.panel:not([hidden])>.outfits)::after {backg
   .ink-controls .actions button.spider-portal svg {transition:transform .22s ease}
   .ink-controls .actions button.spider-portal:is(:hover,:active) svg {transform:rotate(-9deg) scale(1.08)}
 }
+
+/* Author credit under each included fan-model character in the picker. */
+.ink-controls .outfits .swatch.person {min-height:88px}
+.ink-controls .outfits .swatch.person small {
+  max-width:100%;
+  color:#73444b;
+  font:500 9px/1.05 Barlow,sans-serif;
+  text-align:center;
+  overflow-wrap:anywhere;
+  opacity:.86;
+}
+@media (max-width:539px) and (max-height:700px) {
+  .ink-controls .outfits .swatch.person {min-height:78px}
+}
+@media (max-height:575px) and (min-width:540px) {
+  .ink-controls .outfits .swatch.person {min-height:68px}
+}
+@media (max-height:400px) and (min-width:540px) {
+  .ink-controls .outfits .swatch.person {min-height:62px}
+}
