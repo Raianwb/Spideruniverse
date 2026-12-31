@@ -104,7 +104,7 @@ jobs:
                   if source.suffix.lower() == '.blend':
                       bpy.ops.wm.open_mainfile(filepath=str(source))
                   elif source.suffix.lower() == '.fbx':
-                      bpy.ops.import_scene.fbx(filepath=str(source), use_image_search=True)
+                      bpy.ops.import_scene.fbx(filepath=str(source))
                   elif source.suffix.lower() == '.dae':
                       converted = root / 'glb' / (character + '-assimp.glb')
                       converted.parent.mkdir(parents=True, exist_ok=True)
