@@ -45,14 +45,14 @@ jobs:
           }
 
           fetch_archive spider-gwen-mff.zip \
-            "https://models.spriters-resource.com/media/assets/345/347912.zip?updated=1755513629" \
-            "https://models.spriters-resource.com/mobile/marvelfuturefight/asset/347912/"
+            "https://assetsrip.com/download/32b353f69aa5/?v=3984501&save=1" \
+            "https://assetsrip.com/mobile/marvel-future-fight/spider-gwen-across-the-spider-verse/"
           fetch_archive spider-man-2099-mff.zip \
-            "https://models.spriters-resource.com/media/assets/345/347735.zip?updated=1755513575" \
-            "https://models.spriters-resource.com/mobile/marvelfuturefight/asset/347735/"
-          fetch_archive spider-man-noir-ds.zip \
-            "https://models.spriters-resource.com/media/assets/329/332076.zip?updated=1755508798" \
-            "https://models.spriters-resource.com/ds_dsi/spidermanshattereddimensions/asset/332076/"
+            "https://assetsrip.com/download/6f637c5ffca1/?v=4181074&save=1" \
+            "https://assetsrip.com/mobile/marvel-future-fight/spider-man-2099-across-the-spider-verse/"
+          fetch_archive spider-man-noir-msf.zip \
+            "https://assetsrip.com/download/11a40d14f7e1/?v=5165562&save=1" \
+            "https://assetsrip.com/mobile/marvel-strike-force/spider-man-noir/"
 
           if gdown "https://drive.google.com/uc?id=1WhwzDY7IJhefth8fyM_IZ8R3lZWR8Xer" \
             -O spider-punk-cvrxearth.blend; then
@@ -83,7 +83,7 @@ jobs:
           sources = [
               ('spider-gwen', root / 'extracted/spider-gwen-mff'),
               ('spider-man-2099', root / 'extracted/spider-man-2099-mff'),
-              ('spider-man-noir', root / 'extracted/spider-man-noir-ds'),
+              ('spider-noir', root / 'extracted/spider-man-noir-msf'),
               ('spider-punk', root / 'downloads'),
           ]
 
