@@ -71,14 +71,63 @@ jobs:
           done
           find downloads extracted -type f -printf '%p %s bytes\n' | sort
 
-      - name: Import, inspect skeletons and export temporary GLBs
+      - name: Import, inspect skeletons and embed original textures into GLBs
         shell: bash
         run: |
           cat > game/source-inspection/inspect.py <<'PY'
-          import bpy, json, os, sys, traceback, subprocess
+          import bpy, json, os, sys, traceback, subprocess, struct, mimetypes
           from pathlib import Path
           sys.path.append('/usr/lib/python3/dist-packages')
           import numpy
+
+          def embed_glb_images(source_glb, texture_dir, output_glb):
+              raw = source_glb.read_bytes()
+              magic, version, total = struct.unpack_from('<4sII', raw, 0)
+              if magic != b'glTF' or version != 2 or total != len(raw):
+                  raise ValueError(f'Invalid GLB header: {source_glb}')
+              json_length, json_type = struct.unpack_from('<II', raw, 12)
+              if json_type != 0x4E4F534A:
+                  raise ValueError('GLB first chunk is not JSON')
+              descriptor = json.loads(raw[20:20 + json_length].decode('utf-8').rstrip(' \\t\\r\\n\\0'))
+              cursor = 20 + json_length
+              bin_length, bin_type = struct.unpack_from('<II', raw, cursor)
+              if bin_type != 0x004E4942:
+                  raise ValueError('GLB second chunk is not BIN')
+              binary = bytearray(raw[cursor + 8:cursor + 8 + bin_length])
+              cursor += 8 + bin_length
+              if cursor != len(raw):
+                  raise ValueError('Unexpected GLB trailing chunk')
+              embedded = 0
+              for image in descriptor.get('images', []):
+                  uri = image.get('uri')
+                  if not uri:
+                      continue
+                  image_path = texture_dir / Path(uri.split('?')[0]).name
+                  if not image_path.is_file():
+                      raise FileNotFoundError(f'Missing texture referenced by GLB: {image_path}')
+                  image_bytes = image_path.read_bytes()
+                  while len(binary) % 4:
+                      binary.append(0)
+                  offset = len(binary)
+                  binary.extend(image_bytes)
+                  views = descriptor.setdefault('bufferViews', [])
+                  image['bufferView'] = len(views)
+                  views.append({'buffer': 0, 'byteOffset': offset, 'byteLength': len(image_bytes)})
+                  image['mimeType'] = mimetypes.guess_type(image_path.name)[0] or 'image/png'
+                  del image['uri']
+                  embedded += 1
+              descriptor['animations'] = []
+              if not descriptor.get('buffers'):
+                  raise ValueError('GLB is missing its buffer descriptor')
+              descriptor['buffers'][0]['byteLength'] = len(binary)
+              json_bytes = json.dumps(descriptor, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+              json_bytes += b' ' * ((4 - len(json_bytes) % 4) % 4)
+              while len(binary) % 4:
+                  binary.append(0)
+              chunks = struct.pack('<II', len(json_bytes), 0x4E4F534A) + json_bytes
+              chunks += struct.pack('<II', len(binary), 0x004E4942) + bytes(binary)
+              output_glb.write_bytes(b'glTF' + struct.pack('<II', 2, 12 + len(chunks)) + chunks)
+              return descriptor, embedded
 
           root = Path(sys.argv[sys.argv.index('--') + 1]).resolve()
           report = []
@@ -109,7 +158,10 @@ jobs:
                       converted = root / 'glb' / (character + '-assimp.glb')
                       converted.parent.mkdir(parents=True, exist_ok=True)
                       subprocess.run(['assimp', 'export', str(source), str(converted), '-f', 'glb2'], check=True)
-                      bpy.ops.import_scene.gltf(filepath=str(converted))
+                      out = root / 'glb' / (character + '.glb')
+                      out.parent.mkdir(parents=True, exist_ok=True)
+                      descriptor, embedded_images = embed_glb_images(converted, source.parent, out)
+                      bpy.ops.import_scene.gltf(filepath=str(out))
 
                   meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
                   rigs = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE']
@@ -123,13 +175,12 @@ jobs:
                       'format': source.suffix.lower(), 'meshes': len(meshes),
                       'armatures': len(rigs), 'bones': bones, 'weighted_meshes': weighted,
                       'vertices': vertices, 'faces': faces, 'textures': textures,
+                      'embedded_images': embedded_images,
+                      'skins': len(descriptor.get('skins', [])),
+                      'animation_clips_removed': len(descriptor.get('animations', [])),
                       'status': 'imported'
                   }
                   if meshes:
-                      out = root / 'glb' / (character + '.glb')
-                      out.parent.mkdir(parents=True, exist_ok=True)
-                      bpy.ops.export_scene.gltf(filepath=str(out), export_format='GLB',
-                          export_animations=False, export_skins=True, export_morph=False)
                       result['glb'] = str(out.relative_to(root))
                       result['glb_bytes'] = out.stat().st_size
                   else:
