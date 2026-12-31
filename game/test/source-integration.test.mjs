@@ -13,6 +13,24 @@ test('Spider-Woman ATSV finger and toe bones map to Spideruniverse sockets', () 
   assert.equal(spideruniverseRigName('toe.R_62'), 'ball_r')
 })
 
+test('Marvel Future Fight Bip001 bones map to the Spideruniverse hand rig', () => {
+  assert.equal(spideruniverseRigName('Bip001'), 'root')
+  assert.equal(spideruniverseRigName('Bip001 Pelvis'), 'hip')
+  assert.equal(spideruniverseRigName('Bip001 L Clavicle'), 'shoulder_l')
+  assert.equal(spideruniverseRigName('Bip001 R UpperArm'), 'upperarm_r')
+  assert.equal(spideruniverseRigName('Bip001 L Finger0'), 'thumb_01_l')
+  assert.equal(spideruniverseRigName('Bip001 L Finger01'), 'thumb_02_l')
+  assert.equal(spideruniverseRigName('Bip001 L Finger01_end'), 'thumb_03_l')
+  assert.equal(spideruniverseRigName('Bip001 R Finger41_end'), 'pinky_03_r')
+  assert.equal(spideruniverseRigName('Bip001 R Toe0'), 'ball_r')
+})
+
+test('Marvel Strike Force Noir root and toe names map correctly', () => {
+  assert.equal(spideruniverseRigName('Char_SpidermanNoir_Mesh_PREFAB'), 'root')
+  assert.equal(spideruniverseRigName('mixamorig:LeftToes'), 'ball_l')
+  assert.equal(spideruniverseRigName('mixamorig:RightToes'), 'ball_r')
+})
+
 test('wrist sockets are sampled only after the current player pose updates world matrices', async () => {
   const source = await readFile(new URL('../src/player/index.js', import.meta.url), 'utf8')
   const update = source.indexOf('root.updateMatrixWorld(true)', source.indexOf('function update('))
@@ -63,8 +81,9 @@ test('imported character GLBs expose the required Spideruniverse rig', async () 
     ...['thumb','index','middle','ring','pinky'].flatMap(name =>
       ['l','r'].flatMap(side => [1,2,3].map(n => `${name}_0${n}_${side}`)))
   ]
-  const optional = new Set(['spider-gwen','spider-man-2099','spider-punk','spider-noir'])
-  for (const id of ['miles-spiderverse','classic-spider','spider-woman-atsv',...optional]) {
+  const optional = new Set(['spider-punk'])
+  const requiredModels = ['miles-spiderverse','classic-spider','spider-woman-atsv','spider-gwen','spider-man-2099','spider-noir']
+  for (const id of [...requiredModels, ...optional]) {
     let bytes
     try {
       bytes = await readFile(new URL(`../models/people/${id}.glb`, import.meta.url))
@@ -78,6 +97,13 @@ test('imported character GLBs expose the required Spideruniverse rig', async () 
     assert.equal(descriptor.skins?.length, 1, `${id} must have one shared skeleton`)
     assert.ok(descriptor.meshes?.length >= 1, `${id} must have renderable meshes`)
     assert.equal(descriptor.animations?.length ?? 0, 0, `${id} must not embed clips in a person pack`)
+    if (['spider-gwen','spider-man-2099','spider-noir'].includes(id)) {
+      assert.ok((descriptor.images ?? []).length > 0, `${id} must retain its source textures`)
+      assert.ok(descriptor.images.every(image => Number.isInteger(image.bufferView) && image.mimeType), `${id} textures must be embedded in the GLB`)
+      assert.ok((descriptor.textures ?? []).length > 0, `${id} must retain texture bindings`)
+    }
+    const inverseBind = descriptor.accessors?.[descriptor.skins[0].inverseBindMatrices]
+    assert.equal(inverseBind?.count, descriptor.skins[0].joints.length, `${id} inverse bind matrices must match its joints`)
     const mapped = new Set(descriptor.skins[0].joints.map(index =>
       spideruniverseRigName(descriptor.nodes[index]?.name ?? '')
     ))
